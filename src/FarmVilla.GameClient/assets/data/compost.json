@@ -1,0 +1,29 @@
+[
+  {
+    "tier": "standardOrganic",
+    "id": "compost_standard",
+    "displayName": "Standart Organik Kompost",
+    "growthSpeedBonusRatio": 0.15,
+    "yieldBonusRatio": 0.0,
+    "maxCapRatio": 0.15,
+    "purchasableWithRealMoney": false
+  },
+  {
+    "tier": "enriched",
+    "id": "compost_enriched",
+    "displayName": "Zenginleştirilmiş Kompost",
+    "growthSpeedBonusRatio": 0.30,
+    "yieldBonusRatio": 0.25,
+    "maxCapRatio": 0.30,
+    "purchasableWithRealMoney": false
+  },
+  {
+    "tier": "gold",
+    "id": "compost_gold",
+    "displayName": "Altın Süper Kompost",
+    "growthSpeedBonusRatio": 0.45,
+    "yieldBonusRatio": 0.50,
+    "maxCapRatio": 0.50,
+    "purchasableWithRealMoney": false
+  }
+]

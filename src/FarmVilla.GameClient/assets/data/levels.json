@@ -1,0 +1,22 @@
+[
+  { "level": 1, "requiredTotalXp": 0, "theme": "Eski Kaynak: ana ev, konuk evi, kuyu, ambar ve tarlalar", "unlockedIds": ["eski_kaynak", "farmhouse", "warehouse", "stone_well", "carrot", "wheat"] },
+  { "level": 2, "requiredTotalXp": 20, "theme": "Tavuk kümesi ve ilk hayvansal üretim", "unlockedIds": ["chicken_coop", "chicken", "compost_station"] },
+  { "level": 3, "requiredTotalXp": 45, "theme": "Güneş Terasları, bağ evi ve meyve bahçesi", "unlockedIds": ["gunes_teraslari"] },
+  { "level": 4, "requiredTotalXp": 80, "theme": "Mısır, domates ve inek çayırı", "unlockedIds": ["corn", "tomato", "cow_barn", "cow"] },
+  { "level": 5, "requiredTotalXp": 125, "theme": "Çınar Avlusu, çoban evi ve çilek ekimi", "unlockedIds": ["cinar_avlusu", "strawberry"] },
+  { "level": 6, "requiredTotalXp": 180, "theme": "Koyun ağılı ve yün dokuma hazırlığı", "unlockedIds": ["sheep"] },
+  { "level": 7, "requiredTotalXp": 245, "theme": "Değirmen Deresi, su değirmeni ve mandıra", "unlockedIds": ["degirmen_deresi", "mill", "dairy"] },
+  { "level": 8, "requiredTotalXp": 320, "theme": "Domuz padoku ve organik kompost zinciri", "unlockedIds": ["pig"] },
+  { "level": 9, "requiredTotalXp": 405, "theme": "Zeytin & Bağ Tepesi ve patlıcan", "unlockedIds": ["zeytin_tepesi", "eggplant"] },
+  { "level": 10, "requiredTotalXp": 500, "theme": "Balkabağı ve arı kovanlığı", "unlockedIds": ["pumpkin", "bee"] },
+  { "level": 11, "requiredTotalXp": 610, "theme": "Sis Bahçeleri, botanik köşkü ve çift sera", "unlockedIds": ["sis_bahceleri", "greenhouse"] },
+  { "level": 12, "requiredTotalXp": 730, "theme": "Usta fırıncılık ve gelişmiş ticaret", "unlockedIds": ["bakery", "loom"] },
+  { "level": 13, "requiredTotalXp": 860, "theme": "Pazar Meydanı, tüccar hanı ve ligler", "unlockedIds": ["pazar_meydani"] },
+  { "level": 14, "requiredTotalXp": 1000, "theme": "Genişleyen ambar ve yüksek talep ticareti", "unlockedIds": [] },
+  { "level": 15, "requiredTotalXp": 1150, "theme": "Altın Tahıl Ovası, hasat evi ve büyük silo", "unlockedIds": ["altin_ovasi"] },
+  { "level": 16, "requiredTotalXp": 1320, "theme": "Vadi su mühendisliği ve tam otomasyon", "unlockedIds": [] },
+  { "level": 17, "requiredTotalXp": 1500, "theme": "Zanaatkâr atölyeleri ve miras bahçeleri", "unlockedIds": [] },
+  { "level": 18, "requiredTotalXp": 1700, "theme": "Vadi Konağı & Seyir Tepesi ve altın kompost", "unlockedIds": ["vadi_konagi", "compost_gold"] },
+  { "level": 19, "requiredTotalXp": 1920, "theme": "Usta çiftlik yerleşkesi unvanı", "unlockedIds": [] },
+  { "level": 20, "requiredTotalXp": 2160, "theme": "Efsanevi Farm Villa vadisi", "unlockedIds": [] }
+]

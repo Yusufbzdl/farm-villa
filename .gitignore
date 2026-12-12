@@ -1,0 +1,24 @@
+# .NET / C#
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.sln.docstates
+TestResults/
+
+# Godot 4.x (.NET)
+.godot/
+.mono/
+export/
+*.translation
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Godot generated Android Gradle template
+src/FarmVilla.GameClient/android/
+# Preview captures
+preview_current.png

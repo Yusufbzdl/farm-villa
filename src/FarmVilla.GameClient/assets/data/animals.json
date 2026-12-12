@@ -1,0 +1,62 @@
+[
+  {
+    "id": "chicken",
+    "displayName": "Tavuk",
+    "outputItemId": "egg",
+    "feedItemId": "wheat",
+    "feedQuantity": 1,
+    "productionIntervalSeconds": 45,
+    "outputQuantity": 2,
+    "wasteOutputQuantity": 1,
+    "unlockLevel": 2,
+    "purchaseGold": 50
+  },
+  {
+    "id": "cow",
+    "displayName": "İnek",
+    "outputItemId": "milk",
+    "feedItemId": "corn",
+    "feedQuantity": 2,
+    "productionIntervalSeconds": 90,
+    "outputQuantity": 2,
+    "wasteOutputQuantity": 2,
+    "unlockLevel": 4,
+    "purchaseGold": 130
+  },
+  {
+    "id": "sheep",
+    "displayName": "Koyun",
+    "outputItemId": "wool",
+    "feedItemId": "wheat",
+    "feedQuantity": 2,
+    "productionIntervalSeconds": 115,
+    "outputQuantity": 2,
+    "wasteOutputQuantity": 2,
+    "unlockLevel": 6,
+    "purchaseGold": 180
+  },
+  {
+    "id": "pig",
+    "displayName": "Domuz",
+    "outputItemId": "truffle_byproduct",
+    "feedItemId": "carrot",
+    "feedQuantity": 2,
+    "productionIntervalSeconds": 135,
+    "outputQuantity": 1,
+    "wasteOutputQuantity": 3,
+    "unlockLevel": 8,
+    "purchaseGold": 240
+  },
+  {
+    "id": "bee",
+    "displayName": "Arı",
+    "outputItemId": "honey",
+    "feedItemId": "strawberry",
+    "feedQuantity": 1,
+    "productionIntervalSeconds": 120,
+    "outputQuantity": 2,
+    "wasteOutputQuantity": 0,
+    "unlockLevel": 10,
+    "purchaseGold": 220
+  }
+]

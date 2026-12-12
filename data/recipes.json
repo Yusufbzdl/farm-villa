@@ -1,0 +1,65 @@
+[
+  {
+    "id": "mill_flour",
+    "buildingId": "mill",
+    "outputItemId": "flour",
+    "outputQuantity": 1,
+    "durationSeconds": 30,
+    "xpReward": 6,
+    "inputs": [{ "itemId": "wheat", "quantity": 2 }]
+  },
+  {
+    "id": "bake_bread",
+    "buildingId": "bakery",
+    "outputItemId": "bread",
+    "outputQuantity": 1,
+    "durationSeconds": 45,
+    "xpReward": 12,
+    "inputs": [{ "itemId": "flour", "quantity": 2 }]
+  },
+  {
+    "id": "dairy_cheese",
+    "buildingId": "dairy",
+    "outputItemId": "cheese",
+    "outputQuantity": 1,
+    "durationSeconds": 60,
+    "xpReward": 14,
+    "inputs": [{ "itemId": "milk", "quantity": 2 }]
+  },
+  {
+    "id": "dairy_butter",
+    "buildingId": "dairy",
+    "outputItemId": "butter",
+    "outputQuantity": 1,
+    "durationSeconds": 45,
+    "xpReward": 11,
+    "inputs": [{ "itemId": "milk", "quantity": 2 }]
+  },
+  {
+    "id": "make_tomato_sauce",
+    "buildingId": "jam_kitchen",
+    "outputItemId": "tomato_sauce",
+    "outputQuantity": 1,
+    "durationSeconds": 40,
+    "xpReward": 10,
+    "inputs": [{ "itemId": "tomato", "quantity": 2 }]
+  },
+  {
+    "id": "make_strawberry_jam",
+    "buildingId": "jam_kitchen",
+    "outputItemId": "strawberry_jam",
+    "outputQuantity": 1,
+    "durationSeconds": 50,
+    "xpReward": 14,
+    "inputs": [{ "itemId": "strawberry", "quantity": 3 }]
+  },
+  {
+    "id": "weave_fabric",
+    "buildingId": "loom",
+    "outputItemId": "fabric",
+    "outputQuantity": 1,
+    "durationSeconds": 65,
+    "xpReward": 16,
+    "inputs": [{ "itemId": "wool", "quantity": 2 }]
+  }
+]

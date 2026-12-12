@@ -1,0 +1,55 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/FarmValleyController.cs" id="1_valley"]
+[ext_resource type="Script" path="res://scripts/IsometricCameraRig.cs" id="2_cam"]
+[ext_resource type="Script" path="res://scripts/ResponsiveHudController.cs" id="3_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_warm"]
+sky_top_color = Color(0.32, 0.68, 0.96, 1)
+sky_horizon_color = Color(0.86, 0.94, 0.99, 1)
+ground_bottom_color = Color(0.26, 0.50, 0.24, 1)
+ground_horizon_color = Color(0.76, 0.88, 0.68, 1)
+
+[sub_resource type="Sky" id="Sky_warm"]
+sky_material = SubResource("ProceduralSkyMaterial_warm")
+
+[sub_resource type="Environment" id="Environment_warm"]
+background_mode = 2
+sky = SubResource("Sky_warm")
+ambient_light_source = 3
+ambient_light_energy = 0.72
+tonemap_mode = 3
+tonemap_exposure = 1.08
+tonemap_white = 1.35
+ssao_enabled = true
+ssao_radius = 1.15
+ssao_intensity = 1.25
+glow_enabled = true
+glow_intensity = 0.22
+glow_bloom = 0.04
+fog_enabled = false
+adjustment_enabled = true
+adjustment_brightness = 1.01
+adjustment_contrast = 1.08
+adjustment_saturation = 1.18
+
+[node name="MainValley" type="Node3D"]
+script = ExtResource("1_valley")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_warm")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766, -0.454, 0.454, 0, 0.707107, 0.707107, -0.642, -0.542, 0.542, 0, 18, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.58
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.5
+shadow_blur = 1.6
+
+[node name="IsometricCameraRig" type="Node3D" parent="."]
+script = ExtResource("2_cam")
+
+[node name="ResponsiveHud" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")

@@ -1,0 +1,83 @@
+[
+  {
+    "id": "eski_kaynak",
+    "displayName": "Eski Kaynak",
+    "role": "Başlangıç çiftliği, konuk kır evi ve taş kuyu",
+    "landmark": "Ana çiftlik evi, konuk evi, taş basamaklar ve geniş tarlalar",
+    "unlockLevel": 1,
+    "unlockCostGold": 0,
+    "accentColorHex": "#2F5D3A"
+  },
+  {
+    "id": "gunes_teraslari",
+    "displayName": "Güneş Terasları",
+    "role": "Teras tarımı, bağ evi ve meyve bahçesi",
+    "landmark": "Güney teras duvarları, bağ evi ve meyve bahçesi",
+    "unlockLevel": 3,
+    "unlockCostGold": 110,
+    "accentColorHex": "#C86D44"
+  },
+  {
+    "id": "cinar_avlusu",
+    "displayName": "Çınar Avlusu",
+    "role": "Hayvancılık, yem tarlaları ve kompost",
+    "landmark": "Büyük çınar, çoban evi, tavuk kümesi ve inek ahırı",
+    "unlockLevel": 5,
+    "unlockCostGold": 210,
+    "accentColorHex": "#7A8C5E"
+  },
+  {
+    "id": "degirmen_deresi",
+    "displayName": "Değirmen Deresi",
+    "role": "Su kapasitesi, değirmenci evi ve tahıl işleme",
+    "landmark": "Su değirmeni, değirmenci evi, yel değirmeni ve rezervuar",
+    "unlockLevel": 7,
+    "unlockCostGold": 360,
+    "accentColorHex": "#3C7A89"
+  },
+  {
+    "id": "zeytin_tepesi",
+    "displayName": "Zeytin & Bağ Tepesi",
+    "role": "Yamaç tarımı, taş bağ kulübesi ve zeytinlik",
+    "landmark": "Zeytin ağaçları, taş kulübe ve eğimli yamaç tarlaları",
+    "unlockLevel": 9,
+    "unlockCostGold": 520,
+    "accentColorHex": "#6B8E4E"
+  },
+  {
+    "id": "sis_bahceleri",
+    "displayName": "Sis Bahçeleri",
+    "role": "Cam seralar, botanik evi ve yüksek verim",
+    "landmark": "Kayalık sırt, çift sera ve botanik köşkü",
+    "unlockLevel": 11,
+    "unlockCostGold": 680,
+    "accentColorHex": "#5D7B6F"
+  },
+  {
+    "id": "pazar_meydani",
+    "displayName": "Pazar Meydanı",
+    "role": "Ticaret, tüccar hanı ve köy meydanı",
+    "landmark": "Pazar köşkü, tüccar evi, renkli tezgâhlar ve çeşme",
+    "unlockLevel": 13,
+    "unlockCostGold": 880,
+    "accentColorHex": "#B87333"
+  },
+  {
+    "id": "altin_ovasi",
+    "displayName": "Altın Tahıl Ovası",
+    "role": "Geniş ova tarlaları, hasat evi ve büyük silo",
+    "landmark": "Altın buğday tarlaları, hasat kulübesi ve tahıl ambarı",
+    "unlockLevel": 15,
+    "unlockCostGold": 1150,
+    "accentColorHex": "#D4A138"
+  },
+  {
+    "id": "vadi_konagi",
+    "displayName": "Vadi Konağı & Seyir",
+    "role": "Büyük vadi malikânesi ve özel bahçeler",
+    "landmark": "Vadi konağı, seyir çardağı ve taş bahçe terası",
+    "unlockLevel": 18,
+    "unlockCostGold": 1500,
+    "accentColorHex": "#8C4A32"
+  }
+]

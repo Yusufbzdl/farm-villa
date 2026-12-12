@@ -1,0 +1,281 @@
+using System;
+using Godot;
+
+namespace FarmVilla.GameClient;
+
+public enum FarmerWorkTool
+{
+    Hoe,
+    WateringCan
+}
+
+/// <summary>
+/// 3D stylized Farmer avatar with harvest backpack & straw hat that walks to plots/buildings and animates actions.
+/// </summary>
+public partial class FarmerCharacter : Node3D
+{
+    private Node3D _visualRoot = null!;
+    private Node3D? _toolProp;
+    private Node3D? _wateringCanProp;
+    private FarmerWorkTool _activeWorkTool = FarmerWorkTool.Hoe;
+    private Vector3 _targetPos;
+    private bool _hasTarget;
+    private double _actionTimer;
+    private double _idleTime;
+    private double _patrolCooldown = 5.0;
+    private int _patrolIndex;
+
+    private static readonly Vector3[] CozyWaypoints =
+    {
+        new(-0.2f * 2.4f, 0.0f, 2.2f * 2.4f),
+        new(1.5f * 2.4f, 0.0f, 2.8f * 2.4f),
+        new(1.1f * 2.4f, 0.0f, 0.4f * 2.4f),
+        new(-1.2f * 2.4f, 0.0f, 1.5f * 2.4f)
+    };
+
+    public static FarmerCharacter Create(Node3D parent)
+    {
+        var farmer = new FarmerCharacter
+        {
+            Name = "FarmerCharacter",
+            Position = new Vector3(0.35f * 2.4f, 0.02f, 1.95f * 2.4f),
+            RotationDegrees = new Vector3(0, 40f, 0),
+            Scale = Vector3.One * 2.0f
+        };
+        farmer._targetPos = farmer.Position;
+        farmer.BuildVisuals();
+        parent.AddChild(farmer);
+        return farmer;
+    }
+
+    private void BuildVisuals()
+    {
+        _visualRoot = new Node3D { Name = "VisualRoot" };
+        AddChild(_visualRoot);
+
+        // Soft ground shadow disc
+        var shadow = new MeshInstance3D
+        {
+            Position = new Vector3(0, 0.03f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.36f, BottomRadius = 0.36f, Height = 0.02f },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.08f, 0.06f, 0.04f, 0.38f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 1f
+            }
+        };
+        _visualRoot.AddChild(shadow);
+
+        // Spawn Kenney Mini-Character as farmer base
+        var glb = GlbHelper.Spawn(_visualRoot, "res://assets/models/characters/character-male-a.glb", Vector3.Zero, Vector3.One * 1.45f, 0f, "CharacterModel");
+        if (glb is null)
+        {
+            // Fallback stylized farmer capsule body
+            var tunic = new MeshInstance3D
+            {
+                Position = new Vector3(0, 0.62f, 0),
+                Mesh = new CapsuleMesh { Radius = 0.24f, Height = 0.68f },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#3B6A9C"), Roughness = 0.78f }
+            };
+            var head = new MeshInstance3D
+            {
+                Position = new Vector3(0, 1.18f, 0),
+                Mesh = new SphereMesh { Radius = 0.22f },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#F2C49B"), Roughness = 0.72f }
+            };
+            _visualRoot.AddChild(tunic);
+            _visualRoot.AddChild(head);
+        }
+
+        // Woven Straw Farmer Hat (matching GDD stylized cozy farmer identity)
+        var hatRoot = new Node3D { Name = "StrawHat", Position = new Vector3(0, 1.24f, 0) };
+        var strawMat = new StandardMaterial3D { AlbedoColor = new Color("#E4BF64"), Roughness = 0.85f };
+        var ribbonMat = new StandardMaterial3D { AlbedoColor = new Color("#B44E32"), Roughness = 0.8f };
+        var brim = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.44f, BottomRadius = 0.48f, Height = 0.05f },
+            MaterialOverride = strawMat
+        };
+        var crown = new MeshInstance3D
+        {
+            Position = new Vector3(0, 0.12f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.21f, BottomRadius = 0.26f, Height = 0.22f },
+            MaterialOverride = strawMat
+        };
+        var ribbon = new MeshInstance3D
+        {
+            Position = new Vector3(0, 0.05f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.265f, BottomRadius = 0.27f, Height = 0.05f },
+            MaterialOverride = ribbonMat
+        };
+        hatRoot.AddChild(brim);
+        hatRoot.AddChild(crown);
+        hatRoot.AddChild(ribbon);
+        _visualRoot.AddChild(hatRoot);
+
+        // Woven Harvest Backpack (PDF p.3 "Kişisel Sırt Çantası")
+        var packRoot = new Node3D { Name = "HarvestBackpack", Position = new Vector3(0, 0.78f, -0.26f) };
+        var wickerMat = new StandardMaterial3D { AlbedoColor = new Color("#A6713E"), Roughness = 0.88f };
+        var strapMat = new StandardMaterial3D { AlbedoColor = new Color("#5B3A22"), Roughness = 0.82f };
+        var basket = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.36f, 0.42f, 0.24f) },
+            MaterialOverride = wickerMat
+        };
+        var flap = new MeshInstance3D
+        {
+            Position = new Vector3(0, 0.2f, 0),
+            Mesh = new BoxMesh { Size = new Vector3(0.39f, 0.07f, 0.27f) },
+            MaterialOverride = strapMat
+        };
+        // Little carrot top & wheat stalk peeking out of backpack
+        var peekOrange = new MeshInstance3D
+        {
+            Position = new Vector3(-0.08f, 0.25f, 0),
+            RotationDegrees = new Vector3(12, 0, -18),
+            Mesh = new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.02f, Height = 0.14f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#EB7A24") }
+        };
+        var peekLeaf = new MeshInstance3D
+        {
+            Position = new Vector3(-0.09f, 0.33f, 0),
+            Mesh = new SphereMesh { Radius = 0.055f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#4F943A") }
+        };
+        packRoot.AddChild(basket);
+        packRoot.AddChild(flap);
+        packRoot.AddChild(peekOrange);
+        packRoot.AddChild(peekLeaf);
+        _visualRoot.AddChild(packRoot);
+
+        // Small handheld hoe / watering prop shown during work actions
+        _toolProp = new Node3D { Name = "ToolProp", Position = new Vector3(0.28f, 0.65f, 0.22f), Visible = false };
+        var handle = new MeshInstance3D
+        {
+            RotationDegrees = new Vector3(45, 0, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.025f, BottomRadius = 0.025f, Height = 0.72f },
+            MaterialOverride = strapMat
+        };
+        var headMetal = new MeshInstance3D
+        {
+            Position = new Vector3(0, -0.22f, 0.24f),
+            Mesh = new BoxMesh { Size = new Vector3(0.16f, 0.05f, 0.14f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#8FA4B2"), Metallic = 0.4f, Roughness = 0.45f }
+        };
+        _toolProp.AddChild(handle);
+        _toolProp.AddChild(headMetal);
+        _visualRoot.AddChild(_toolProp);
+
+        // Handheld galvanized/sky-blue watering can shown when watering plots
+        _wateringCanProp = new Node3D { Name = "WateringCanProp", Position = new Vector3(0.32f, 0.56f, 0.28f), Visible = false };
+        var canMat = new StandardMaterial3D { AlbedoColor = new Color("#4E8EA8"), Metallic = 0.25f, Roughness = 0.42f };
+        var canBody = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.14f, BottomRadius = 0.16f, Height = 0.26f, RadialSegments = 14 },
+            MaterialOverride = canMat
+        };
+        var spout = new MeshInstance3D
+        {
+            Position = new Vector3(0, 0.04f, 0.18f),
+            RotationDegrees = new Vector3(58, 0, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.025f, BottomRadius = 0.04f, Height = 0.24f, RadialSegments = 10 },
+            MaterialOverride = canMat
+        };
+        var rose = new MeshInstance3D
+        {
+            Position = new Vector3(0, 0.10f, 0.28f),
+            RotationDegrees = new Vector3(58, 0, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.055f, BottomRadius = 0.025f, Height = 0.04f, RadialSegments = 10 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#C88A32"), Metallic = 0.5f, Roughness = 0.35f }
+        };
+        _wateringCanProp.AddChild(canBody);
+        _wateringCanProp.AddChild(spout);
+        _wateringCanProp.AddChild(rose);
+        _visualRoot.AddChild(_wateringCanProp);
+    }
+
+    public void WalkTo(Vector3 worldPos, bool performWorkAction = true, FarmerWorkTool workTool = FarmerWorkTool.Hoe)
+    {
+        // Stand cleanly at edge of target tile so farmer doesn't stand inside crop center
+        var offset = (Position - worldPos);
+        offset.Y = 0;
+        var standSpot = offset.Length() > 0.4f
+            ? worldPos + offset.Normalized() * 1.9f
+            : worldPos + new Vector3(1.5f, 0, 1.5f);
+        standSpot.Y = worldPos.Y;
+
+        _targetPos = standSpot;
+        _hasTarget = true;
+        _activeWorkTool = workTool;
+        _actionTimer = performWorkAction ? 0.95 : 0.0;
+        _patrolCooldown = 9.0;
+    }
+
+    public void UpdateAnimation(float dt)
+    {
+        _idleTime += dt;
+
+        if (!_hasTarget)
+        {
+            _patrolCooldown -= dt;
+            if (_patrolCooldown <= 0)
+            {
+                _patrolIndex = (_patrolIndex + 1) % CozyWaypoints.Length;
+                _targetPos = CozyWaypoints[_patrolIndex];
+                _hasTarget = true;
+                _actionTimer = 0.0;
+                _patrolCooldown = 7.5;
+            }
+        }
+
+        if (_hasTarget)
+        {
+            var delta = _targetPos - Position;
+            var horiz = new Vector3(delta.X, 0, delta.Z);
+            var dist = horiz.Length();
+            if (dist <= 0.09f)
+            {
+                Position = new Vector3(_targetPos.X, _targetPos.Y, _targetPos.Z);
+                _hasTarget = false;
+                _visualRoot.Position = Vector3.Zero;
+                _visualRoot.RotationDegrees = Vector3.Zero;
+            }
+            else
+            {
+                var step = Math.Min(dist, 9.5f * dt);
+                var dir = horiz / dist;
+                var nextPos = Position + dir * step;
+                nextPos.Y = Mathf.Lerp(Position.Y, _targetPos.Y, Math.Clamp(dt * 8f, 0f, 1f));
+                Position = nextPos;
+
+                var desiredYaw = Mathf.Atan2(dir.X, dir.Z);
+                Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, desiredYaw, Math.Clamp(dt * 10f, 0f, 1f)), 0);
+
+                // Crisp jaunty stride bob & slight roll
+                var stride = (float)Math.Sin(_idleTime * 13.0);
+                _visualRoot.Position = new Vector3(0, Math.Abs(stride) * 0.11f, 0);
+                _visualRoot.RotationDegrees = new Vector3(5f, 0, stride * 5.5f);
+            }
+        }
+        else if (_actionTimer > 0)
+        {
+            _actionTimer -= dt;
+            if (_toolProp is not null) _toolProp.Visible = _activeWorkTool == FarmerWorkTool.Hoe;
+            if (_wateringCanProp is not null) _wateringCanProp.Visible = _activeWorkTool == FarmerWorkTool.WateringCan;
+            var bend = (float)Math.Sin(_idleTime * 14.0);
+            _visualRoot.RotationDegrees = _activeWorkTool == FarmerWorkTool.WateringCan
+                ? new Vector3(18f + bend * 6f, 0, 0)
+                : new Vector3(14f + bend * 10f, 0, 0);
+            _visualRoot.Position = new Vector3(0, Math.Abs(bend) * 0.06f, 0);
+        }
+        else
+        {
+            if (_toolProp is not null) _toolProp.Visible = false;
+            if (_wateringCanProp is not null) _wateringCanProp.Visible = false;
+            var breath = (float)Math.Sin(_idleTime * 2.4);
+            _visualRoot.Position = new Vector3(0, breath * 0.025f, 0);
+            _visualRoot.RotationDegrees = new Vector3(0, breath * 3.0f, 0);
+        }
+    }
+}

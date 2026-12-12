@@ -1,0 +1,93 @@
+[
+  {
+    "id": "carrot",
+    "displayName": "Havuç",
+    "harvestItemId": "carrot",
+    "rhythm": "short",
+    "growthDurationSeconds": 18,
+    "waterConsumptionPerMinute": 1.0,
+    "harvestQuantity": 2,
+    "seedCostGold": 2,
+    "harvestXp": 6,
+    "unlockLevel": 1,
+    "preferredSeasons": ["Spring", "Autumn"]
+  },
+  {
+    "id": "wheat",
+    "displayName": "Buğday",
+    "harvestItemId": "wheat",
+    "rhythm": "shortMedium",
+    "growthDurationSeconds": 35,
+    "waterConsumptionPerMinute": 1.2,
+    "harvestQuantity": 2,
+    "seedCostGold": 3,
+    "harvestXp": 8,
+    "unlockLevel": 1,
+    "preferredSeasons": ["Spring", "Summer"]
+  },
+  {
+    "id": "corn",
+    "displayName": "Mısır",
+    "harvestItemId": "corn",
+    "rhythm": "medium",
+    "growthDurationSeconds": 65,
+    "waterConsumptionPerMinute": 2.0,
+    "harvestQuantity": 2,
+    "seedCostGold": 5,
+    "harvestXp": 14,
+    "unlockLevel": 4,
+    "preferredSeasons": ["Summer"]
+  },
+  {
+    "id": "tomato",
+    "displayName": "Domates",
+    "harvestItemId": "tomato",
+    "rhythm": "medium",
+    "growthDurationSeconds": 75,
+    "waterConsumptionPerMinute": 1.8,
+    "harvestQuantity": 2,
+    "seedCostGold": 6,
+    "harvestXp": 16,
+    "unlockLevel": 4,
+    "preferredSeasons": ["Summer"]
+  },
+  {
+    "id": "strawberry",
+    "displayName": "Çilek",
+    "harvestItemId": "strawberry",
+    "rhythm": "shortMedium",
+    "growthDurationSeconds": 45,
+    "waterConsumptionPerMinute": 1.5,
+    "harvestQuantity": 2,
+    "seedCostGold": 7,
+    "harvestXp": 15,
+    "unlockLevel": 5,
+    "preferredSeasons": ["Spring"]
+  },
+  {
+    "id": "eggplant",
+    "displayName": "Patlıcan",
+    "harvestItemId": "eggplant",
+    "rhythm": "medium",
+    "growthDurationSeconds": 85,
+    "waterConsumptionPerMinute": 1.6,
+    "harvestQuantity": 2,
+    "seedCostGold": 7,
+    "harvestXp": 18,
+    "unlockLevel": 9,
+    "preferredSeasons": ["Summer", "Autumn"]
+  },
+  {
+    "id": "pumpkin",
+    "displayName": "Balkabağı",
+    "harvestItemId": "pumpkin",
+    "rhythm": "long",
+    "growthDurationSeconds": 140,
+    "waterConsumptionPerMinute": 2.2,
+    "harvestQuantity": 1,
+    "seedCostGold": 14,
+    "harvestXp": 30,
+    "unlockLevel": 10,
+    "preferredSeasons": ["Autumn"]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  { "id": "farmhouse", "displayName": "Ana Çiftlik Evi", "category": "core", "regionId": "eski_kaynak", "unlockLevel": 1, "buildCostGold": 0, "maxQueueSlots": 0, "maxLevel": 3 },
+  { "id": "warehouse", "displayName": "Ana Ambar", "category": "storage", "regionId": "eski_kaynak", "unlockLevel": 1, "buildCostGold": 0, "maxQueueSlots": 0, "maxLevel": 5 },
+  { "id": "stone_well", "displayName": "Taş Kuyu", "category": "water", "regionId": "eski_kaynak", "unlockLevel": 1, "buildCostGold": 0, "maxQueueSlots": 0, "maxLevel": 3 },
+  { "id": "market_stall", "displayName": "Pazar Tezgâhı", "category": "trade", "regionId": "eski_kaynak", "unlockLevel": 1, "buildCostGold": 40, "maxQueueSlots": 0, "maxLevel": 3 },
+  { "id": "compost_station", "displayName": "Kompost Alanı", "category": "compost", "regionId": "cinar_avlusu", "unlockLevel": 3, "buildCostGold": 60, "maxQueueSlots": 3, "maxLevel": 3 },
+  { "id": "chicken_coop", "displayName": "Tavuk Kümesi", "category": "animal", "regionId": "cinar_avlusu", "unlockLevel": 3, "buildCostGold": 80, "maxQueueSlots": 0, "maxLevel": 3 },
+  { "id": "cow_barn", "displayName": "İnek Ahırı", "category": "animal", "regionId": "cinar_avlusu", "unlockLevel": 6, "buildCostGold": 180, "maxQueueSlots": 0, "maxLevel": 3 },
+  { "id": "dairy", "displayName": "Mandıra", "category": "production", "regionId": "eski_kaynak", "unlockLevel": 10, "buildCostGold": 260, "maxQueueSlots": 3, "maxLevel": 3 },
+  { "id": "mill", "displayName": "Değirmen", "category": "production", "regionId": "degirmen_deresi", "unlockLevel": 10, "buildCostGold": 300, "maxQueueSlots": 3, "maxLevel": 3 },
+  { "id": "bakery", "displayName": "Taş Fırın", "category": "production", "regionId": "degirmen_deresi", "unlockLevel": 11, "buildCostGold": 320, "maxQueueSlots": 3, "maxLevel": 3 },
+  { "id": "jam_kitchen", "displayName": "Reçel ve Sos Atölyesi", "category": "production", "regionId": "gunes_teraslari", "unlockLevel": 8, "buildCostGold": 200, "maxQueueSlots": 3, "maxLevel": 3 },
+  { "id": "loom", "displayName": "Dokuma Tezgâhı", "category": "production", "regionId": "cinar_avlusu", "unlockLevel": 12, "buildCostGold": 350, "maxQueueSlots": 3, "maxLevel": 3 },
+  { "id": "greenhouse", "displayName": "Sera", "category": "agriculture", "regionId": "sis_bahceleri", "unlockLevel": 13, "buildCostGold": 500, "maxQueueSlots": 0, "maxLevel": 3 }
+]
