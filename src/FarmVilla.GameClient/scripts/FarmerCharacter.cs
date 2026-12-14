@@ -83,31 +83,80 @@ public partial class FarmerCharacter : Node3D
         };
         _visualRoot.AddChild(shadow);
 
-        // Spawn Kenney Mini-Character as farmer base
-        var glb = GlbHelper.Spawn(_visualRoot, "res://assets/models/characters/character-male-a.glb", Vector3.Zero, Vector3.One * 1.45f, 0f, "CharacterModel");
+        // Spawn Kenney Mini-Character female base elevated slightly onto high heels
+        var glb = GlbHelper.Spawn(_visualRoot, "res://assets/models/characters/character-female-a.glb", new Vector3(0, 0.09f, 0), Vector3.One * 1.45f, 0f, "CharacterModel");
+        if (glb is not null)
+            GlbHelper.TryPlayAnimation(glb, "idle");
+        var pinkFabricMat = new StandardMaterial3D { AlbedoColor = new Color("#F06292"), Roughness = 0.72f };
+        var pinkAccentMat = new StandardMaterial3D { AlbedoColor = new Color("#D81B60"), Roughness = 0.35f, Metallic = 0.15f };
+
+        // Flared pink farm dress & bodice over character base
+        _visualRoot.AddChild(new MeshInstance3D
+        {
+            Name = "PinkBodice",
+            Position = new Vector3(0, 0.74f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.20f, Height = 0.34f, RadialSegments = 16 },
+            MaterialOverride = pinkFabricMat
+        });
+        _visualRoot.AddChild(new MeshInstance3D
+        {
+            Name = "PinkSkirt",
+            Position = new Vector3(0, 0.48f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.19f, BottomRadius = 0.31f, Height = 0.28f, RadialSegments = 18 },
+            MaterialOverride = pinkFabricMat
+        });
+        _visualRoot.AddChild(new MeshInstance3D
+        {
+            Name = "PinkBelt",
+            Position = new Vector3(0, 0.60f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.205f, BottomRadius = 0.205f, Height = 0.05f, RadialSegments = 16 },
+            MaterialOverride = pinkAccentMat
+        });
+
+        // Glossy magenta high-heel shoes (stiletto heel + angled sole + toe box)
+        foreach (var sideX in new[] { -0.105f, 0.105f })
+        {
+            var shoe = new Node3D { Name = sideX < 0 ? "HighHeelL" : "HighHeelR", Position = new Vector3(sideX, 0f, 0.01f) };
+            _visualRoot.AddChild(shoe);
+            shoe.AddChild(new MeshInstance3D
+            {
+                Name = "StilettoHeel",
+                Position = new Vector3(0, 0.055f, -0.055f),
+                Mesh = new CylinderMesh { TopRadius = 0.024f, BottomRadius = 0.014f, Height = 0.11f, RadialSegments = 10 },
+                MaterialOverride = pinkAccentMat
+            });
+            shoe.AddChild(new MeshInstance3D
+            {
+                Name = "ShoeUpper",
+                Position = new Vector3(0, 0.055f, 0.03f),
+                RotationDegrees = new Vector3(22f, 0, 0),
+                Mesh = new BoxMesh { Size = new Vector3(0.10f, 0.055f, 0.20f) },
+                MaterialOverride = pinkAccentMat
+            });
+            shoe.AddChild(new MeshInstance3D
+            {
+                Name = "ToeTip",
+                Position = new Vector3(0, 0.025f, 0.12f),
+                Mesh = new SphereMesh { Radius = 0.045f, Height = 0.06f, RadialSegments = 10, Rings = 6 },
+                MaterialOverride = pinkAccentMat
+            });
+        }
+
         if (glb is null)
         {
-            // Fallback stylized farmer capsule body
-            var tunic = new MeshInstance3D
-            {
-                Position = new Vector3(0, 0.62f, 0),
-                Mesh = new CapsuleMesh { Radius = 0.24f, Height = 0.68f },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#3B6A9C"), Roughness = 0.78f }
-            };
             var head = new MeshInstance3D
             {
-                Position = new Vector3(0, 1.18f, 0),
+                Position = new Vector3(0, 1.24f, 0),
                 Mesh = new SphereMesh { Radius = 0.22f },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#F2C49B"), Roughness = 0.72f }
             };
-            _visualRoot.AddChild(tunic);
             _visualRoot.AddChild(head);
         }
 
-        // Woven Straw Farmer Hat (matching GDD stylized cozy farmer identity)
-        var hatRoot = new Node3D { Name = "StrawHat", Position = new Vector3(0, 1.24f, 0) };
+        // Woven Straw Farmer Hat seated snugly on head with matching pink ribbon
+        var hatRoot = new Node3D { Name = "StrawHat", Position = new Vector3(0, 1.13f, 0) };
         var strawMat = new StandardMaterial3D { AlbedoColor = new Color("#E4BF64"), Roughness = 0.85f };
-        var ribbonMat = new StandardMaterial3D { AlbedoColor = new Color("#B44E32"), Roughness = 0.8f };
+        var ribbonMat = new StandardMaterial3D { AlbedoColor = new Color("#EC407A"), Roughness = 0.72f };
         var brim = new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.44f, BottomRadius = 0.48f, Height = 0.05f },
