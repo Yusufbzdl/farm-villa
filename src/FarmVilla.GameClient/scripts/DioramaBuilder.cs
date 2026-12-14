@@ -83,61 +83,61 @@ public static class DioramaBuilder
         BuildRiverAqueductAndBridge(parent, result);
         BuildCobblestonePaths(parent);
 
-        // Region 1: Eski Kaynak (Actionable Farmhouse, Bakery, Warehouse Barn, Stone Well + Decorative Guest Cottage)
-        BuildDetailedFarmhouse(parent, ExpandPos(-6.2f, 1.2f, -5.8f), result);
-        RegisterActionSpot(parent, result, "farmhouse", "Ana Çiftlik Evi", ExpandPos(-6.2f, 1.2f, -5.8f), 5.8f, 9.2f, "🏠 Ev", new Color("#FFE07A"));
+        // Region 1: Eski Kaynak (Evler yukarı terasta; Ambar, Fırın ve Kuyu aşağı çalışma alanında)
+        BuildDetailedFarmhouse(parent, ExpandPos(-7.5f, 1.2f, -8.0f), result);
+        RegisterActionSpot(parent, result, "farmhouse", "Ana Çiftlik Evi", ExpandPos(-7.5f, 1.2f, -8.0f), 5.8f, 9.2f, "🏠 Ev", new Color("#FFE07A"));
 
-        BuildRusticCottage(parent, "GuestCottage", ExpandPos(-16.0f, 1.2f, -6.4f), Terracotta, rotYDeg: 18f, hasSideWing: true);
+        BuildRusticCottage(parent, "GuestCottage", ExpandPos(-16.8f, 1.2f, -8.5f), Terracotta, rotYDeg: 18f, hasSideWing: true);
 
-        BuildStoneBakery(parent, ExpandPos(-11.4f, 1.2f, -4.5f));
-        RegisterActionSpot(parent, result, "bakery", "Taş Fırın", ExpandPos(-11.4f, 1.2f, -4.5f), 4.6f, 7.6f, "🍞 Fırın", new Color("#FFD27D"));
+        BuildWarehouseBarn(parent, ExpandPos(-9.0f, 0.0f, 2.2f));
+        RegisterActionSpot(parent, result, "warehouse", "Ana Ambar", ExpandPos(-9.0f, 0.0f, 2.2f), 4.8f, 7.2f, "📦 Ambar", new Color("#FFF0B8"));
 
-        BuildWarehouseBarn(parent, ExpandPos(-11.2f, 0.0f, 2.2f));
-        RegisterActionSpot(parent, result, "warehouse", "Ana Ambar", ExpandPos(-11.2f, 0.0f, 2.2f), 4.8f, 7.2f, "📦 Ambar", new Color("#FFF0B8"));
+        BuildStoneBakery(parent, ExpandPos(-14.6f, 0.0f, 2.2f));
+        RegisterActionSpot(parent, result, "bakery", "Taş Fırın", ExpandPos(-14.6f, 0.0f, 2.2f), 4.6f, 7.6f, "🍞 Fırın", new Color("#FFD27D"));
 
-        BuildStoneWell(parent, ExpandPos(1.35f, 0.0f, 1.25f));
-        RegisterActionSpot(parent, result, "well", "Taş Kuyu", ExpandPos(1.35f, 0.0f, 1.25f), 3.4f, 5.8f, "💧 Kuyu", new Color("#7EE8FA"));
+        BuildStoneWell(parent, ExpandPos(1.8f, 0.0f, 1.8f));
+        RegisterActionSpot(parent, result, "well", "Taş Kuyu", ExpandPos(1.8f, 0.0f, 1.8f), 3.4f, 5.8f, "💧 Kuyu", new Color("#7EE8FA"));
 
         // Region 2: Güneş Terasları (L-shaped Vineyard Cottage)
-        BuildRusticCottage(parent, "VineyardCottage", ExpandPos(18.5f, 0.76f, 11.8f), TerracottaDark, rotYDeg: -90f, hasSideWing: true);
+        BuildRusticCottage(parent, "VineyardCottage", ExpandPos(21.2f, 0.76f, 12.2f), TerracottaDark, rotYDeg: -90f, hasSideWing: true);
 
         // Region 3 & Distributed Animal Habitats
-        BuildRusticCottage(parent, "HerderCottage", ExpandPos(-17.2f, 0.0f, 7.6f), OliveGreen, rotYDeg: 75f, hasSideWing: true);
+        BuildRusticCottage(parent, "HerderCottage", ExpandPos(-26.5f, 0.0f, 6.2f), OliveGreen, rotYDeg: 75f, hasSideWing: true);
         BuildAnimalHabitats(parent, result);
-        BuildCompostStation(parent, ExpandPos(-6.0f, 0.0f, 5.6f));
-        RegisterActionSpot(parent, result, "compost", "Kompost Alanı", ExpandPos(-6.0f, 0.0f, 5.6f), 4.0f, 3.6f, "♻ Kompost", new Color("#B8E986"));
+        BuildCompostStation(parent, ExpandPos(-8.5f, 0.0f, 7.2f));
+        RegisterActionSpot(parent, result, "compost", "Kompost Alanı", ExpandPos(-8.5f, 0.0f, 7.2f), 4.0f, 3.6f, "♻ Kompost", new Color("#B8E986"));
 
         // Region 4: Değirmen Deresi (Miller Cottage + Canal + Reservoir + Dairy + Loom + Jam + Windmill + WaterMill)
-        BuildRusticCottage(parent, "MillerHouse", ExpandPos(10.8f, 1.5f, -4.8f), TealRoof, rotYDeg: -25f);
+        BuildRusticCottage(parent, "MillerHouse", ExpandPos(12.6f, 1.5f, -5.0f), TealRoof, rotYDeg: -25f);
         BuildMainIrrigationCanalAndValve(parent, result);
         BuildWaterReservoir(parent, result);
         BuildDairyAndLoom(parent, result);
-        result.WindmillBlades = BuildWindmill(parent, ExpandPos(13.2f, 1.5f, -9.8f));
-        var millPos = ExpandPos(4.5f, 0.0f, -6.5f);
+        result.WindmillBlades = BuildWindmill(parent, ExpandPos(15.5f, 1.5f, -10.8f));
+        var millPos = ExpandPos(5.0f, 0.0f, -7.2f);
         result.WaterWheel = BuildWaterMillAndWheel(parent, millPos);
         RegisterActionSpot(parent, result, "mill", "Su Değirmeni", millPos, 4.6f, 6.8f, "⚙ Değirmen", new Color("#9CE5F5"));
 
         // Region 5: Zeytin & Bağ Tepesi
-        BuildRusticCottage(parent, "OliveHillHouse", ExpandPos(-20.2f, 0.9f, -13.6f), OliveGreen, rotYDeg: 25f, hasSideWing: true);
+        BuildRusticCottage(parent, "OliveHillHouse", ExpandPos(-24.8f, 0.9f, -14.2f), OliveGreen, rotYDeg: 25f, hasSideWing: true);
 
         // Region 6: Sis Bahçeleri (Twin Glazed Greenhouses)
-        BuildGlassGreenhouse(parent, ExpandPos(-0.6f, 1.2f, -6.2f), "GreenhouseMain");
-        BuildGlassGreenhouse(parent, ExpandPos(-0.6f, 1.2f, -11.4f), "GreenhouseNorth");
-        RegisterActionSpot(parent, result, "greenhouse", "Sera", ExpandPos(-0.6f, 1.2f, -6.2f), 4.6f, 5.4f, "🌿 Sera", new Color("#9BF29B"));
-        BuildRusticCottage(parent, "BotanicalHouse", ExpandPos(-5.2f, 1.2f, -12.0f), TealRoofDark, rotYDeg: 0f);
+        BuildGlassGreenhouse(parent, ExpandPos(-0.2f, 1.2f, -5.8f), "GreenhouseMain");
+        BuildGlassGreenhouse(parent, ExpandPos(-0.2f, 1.2f, -11.5f), "GreenhouseNorth");
+        RegisterActionSpot(parent, result, "greenhouse", "Sera", ExpandPos(-0.2f, 1.2f, -5.8f), 4.6f, 5.4f, "🌿 Sera", new Color("#9BF29B"));
+        BuildRusticCottage(parent, "BotanicalHouse", ExpandPos(-4.8f, 1.2f, -13.8f), TealRoofDark, rotYDeg: 0f);
 
         // Region 7: Pazar Meydanı
-        BuildMarketStall(parent, ExpandPos(11.6f, 0.0f, 3.8f), result);
-        RegisterActionSpot(parent, result, "market", "Pazar Tezgâhı", ExpandPos(11.6f, 0.0f, 3.8f), 4.8f, 6.4f, "🪙 Pazar", new Color("#FFD76E"));
-        BuildRusticCottage(parent, "MerchantInn", ExpandPos(17.6f, 0.0f, 2.2f), CopperMatte, rotYDeg: -90f, scale: 1.25f, hasSideWing: true);
+        BuildMarketStall(parent, ExpandPos(12.6f, 0.0f, 3.8f), result);
+        RegisterActionSpot(parent, result, "market", "Pazar Tezgâhı", ExpandPos(12.6f, 0.0f, 3.8f), 4.8f, 6.4f, "🪙 Pazar", new Color("#FFD76E"));
+        BuildRusticCottage(parent, "MerchantInn", ExpandPos(19.5f, 0.0f, 2.2f), CopperMatte, rotYDeg: -90f, scale: 1.25f, hasSideWing: true);
 
         // Region 8: Altın Tahıl Ovası
-        BuildRusticCottage(parent, "HarvestHouse", ExpandPos(19.2f, 0.0f, 19.8f), Terracotta, rotYDeg: -135f, hasSideWing: true);
-        BuildGrainSilo(parent, ExpandPos(15.2f, 0.0f, 20.6f));
+        BuildRusticCottage(parent, "HarvestHouse", ExpandPos(21.0f, 0.0f, 22.2f), Terracotta, rotYDeg: -135f, hasSideWing: true);
+        BuildGrainSilo(parent, ExpandPos(16.8f, 0.0f, 22.8f));
 
         // Region 9: Vadi Konağı & Seyir
-        BuildGrandValleyManor(parent, ExpandPos(-11.2f, 1.4f, -19.2f));
-        BuildScenicGazebo(parent, ExpandPos(-4.2f, 1.4f, -18.5f));
+        BuildGrandValleyManor(parent, ExpandPos(-11.2f, 1.4f, -22.8f));
+        BuildScenicGazebo(parent, ExpandPos(-3.8f, 1.4f, -22.0f));
 
         BuildOrchardAndPond(parent);
         BuildLivingButterflies(parent, result);
@@ -216,40 +216,40 @@ public static class DioramaBuilder
         var upperGrassMat = PbrMaterialFactory.Create("meadow_grass", new Color(0.94f, 1.16f, 0.75f), 0.06f, 0.90f, 0.42f);
         var goldenPlainMat = PbrMaterialFactory.Create("meadow_grass", new Color(1.14f, 0.98f, 0.58f), 0.06f, 0.90f, 0.42f);
 
-        AddMatBox(parent, "ValleyBase", ExpandPos(0, -1.6f, 0), new Vector3(88 * Spread, 2.8f * ElevScale, 76 * Spread), _oakDarkPbr!);
-        AddMatBox(parent, "LowerMeadow", ExpandPos(0, -0.15f, 0), new Vector3(84 * Spread, 0.3f * ElevScale, 72 * Spread), grassMat);
+        AddMatBox(parent, "ValleyBase", ExpandPos(0, -1.6f, 0), new Vector3(108 * Spread, 2.8f * ElevScale, 92 * Spread), _oakDarkPbr!);
+        AddMatBox(parent, "LowerMeadow", ExpandPos(0, -0.15f, 0), new Vector3(104 * Spread, 0.3f * ElevScale, 88 * Spread), grassMat);
 
-        // Upper Terrace (Eski Kaynak House & Sis Bahçeleri Ridge)
-        AddMatBox(parent, "UpperTerrace", ExpandPos(-6.8f, 0.6f, -7.2f), new Vector3(22.0f * Spread, 1.2f * ElevScale, 14.2f * Spread), upperGrassMat);
-        BuildStoneRetainingWall(parent, ExpandPos(-17.8f, 0.6f, -0.1f), ExpandPos(4.2f, 0.6f, -0.1f), 22, 1.25f * ElevScale);
-        BuildStoneRetainingWall(parent, ExpandPos(4.2f, 0.6f, -14.2f), ExpandPos(4.2f, 0.6f, -0.1f), 14, 1.25f * ElevScale);
+        // Upper Terrace (Eski Kaynak Houses & Sis Bahçeleri Ridge; ends at X=3.5 so WaterReservoir sits cleanly on lower ground)
+        AddMatBox(parent, "UpperTerrace", ExpandPos(-8.5f, 0.6f, -8.8f), new Vector3(24.0f * Spread, 1.2f * ElevScale, 15.0f * Spread), upperGrassMat);
+        BuildStoneRetainingWall(parent, ExpandPos(-20.5f, 0.6f, -1.3f), ExpandPos(3.5f, 0.6f, -1.3f), 24, 1.25f * ElevScale);
+        BuildStoneRetainingWall(parent, ExpandPos(3.5f, 0.6f, -16.3f), ExpandPos(3.5f, 0.6f, -1.3f), 15, 1.25f * ElevScale);
 
         // Region 5: Zeytin Tepesi Ridge
-        AddMatBox(parent, "ZeytinTepesiPlatform", ExpandPos(-21.5f, 0.45f, -15.5f), new Vector3(13.5f * Spread, 0.9f * ElevScale, 12.0f * Spread), upperGrassMat);
-        BuildStoneRetainingWall(parent, ExpandPos(-28.0f, 0.45f, -9.5f), ExpandPos(-14.8f, 0.45f, -9.5f), 12, 0.92f * ElevScale);
+        AddMatBox(parent, "ZeytinTepesiPlatform", ExpandPos(-25.5f, 0.45f, -16.5f), new Vector3(14.0f * Spread, 0.9f * ElevScale, 12.0f * Spread), upperGrassMat);
+        BuildStoneRetainingWall(parent, ExpandPos(-32.5f, 0.45f, -10.5f), ExpandPos(-18.5f, 0.45f, -10.5f), 13, 0.92f * ElevScale);
 
         // Region 9: Vadi Konağı North Grand Terrace
-        AddMatBox(parent, "VadiKonagiTerrace", ExpandPos(-9.5f, 0.7f, -20.5f), new Vector3(20.0f * Spread, 1.4f * ElevScale, 11.5f * Spread), upperGrassMat);
-        BuildStoneRetainingWall(parent, ExpandPos(-19.5f, 0.7f, -14.8f), ExpandPos(0.5f, 0.7f, -14.8f), 19, 1.45f * ElevScale);
+        AddMatBox(parent, "VadiKonagiTerrace", ExpandPos(-9.5f, 0.7f, -24.0f), new Vector3(22.0f * Spread, 1.4f * ElevScale, 12.0f * Spread), upperGrassMat);
+        BuildStoneRetainingWall(parent, ExpandPos(-20.5f, 0.7f, -18.0f), ExpandPos(1.5f, 0.7f, -18.0f), 21, 1.45f * ElevScale);
 
         // Region 2: Güneş Terasları South-East Sunny Terrace
-        AddMatBox(parent, "GunesTeraslariPlatform", ExpandPos(15.2f, 0.38f, 10.6f), new Vector3(13.8f * Spread, 0.76f * ElevScale, 11.2f * Spread), upperGrassMat);
-        BuildStoneRetainingWall(parent, ExpandPos(8.4f, 0.38f, 5.0f), ExpandPos(22.0f, 0.38f, 5.0f), 14, 0.8f * ElevScale);
-        BuildStoneRetainingWall(parent, ExpandPos(8.4f, 0.38f, 5.0f), ExpandPos(8.4f, 0.38f, 16.2f), 12, 0.8f * ElevScale);
+        AddMatBox(parent, "GunesTeraslariPlatform", ExpandPos(17.5f, 0.38f, 12.0f), new Vector3(15.0f * Spread, 0.76f * ElevScale, 12.5f * Spread), upperGrassMat);
+        BuildStoneRetainingWall(parent, ExpandPos(10.0f, 0.38f, 5.75f), ExpandPos(25.0f, 0.38f, 5.75f), 15, 0.8f * ElevScale);
+        BuildStoneRetainingWall(parent, ExpandPos(10.0f, 0.38f, 5.75f), ExpandPos(10.0f, 0.38f, 18.25f), 13, 0.8f * ElevScale);
 
         // Region 8: Altın Tahıl Ovası
-        AddMatBox(parent, "AltinOvasiPad", ExpandPos(15.5f, 0.02f, 22.0f), new Vector3(16.0f * Spread, 0.08f * ElevScale, 11.5f * Spread), goldenPlainMat);
+        AddMatBox(parent, "AltinOvasiPad", ExpandPos(16.5f, 0.02f, 25.0f), new Vector3(18.0f * Spread, 0.08f * ElevScale, 12.0f * Spread), goldenPlainMat);
 
         // Stone Staircases connecting Lower Courtyard to Upper Terrace
         for (var s = 0; s < 5; s++)
         {
             AddMatBox(parent, $"TerraceStep_{s}",
-                ExpandPos(-3.2f, 0.12f + s * 0.22f, 1.15f - s * 0.42f),
+                ExpandPos(-3.0f, 0.12f + s * 0.22f, 0.0f - s * 0.42f),
                 new Vector3(2.4f * ModelScale, 0.24f * ElevScale, 0.55f * Spread), _stonePbr!);
         }
 
         // Eastern Rocky Ridge (Windmill & Waterfall Cliff)
-        AddMatBox(parent, "EastRidge", ExpandPos(15.2f, 0.75f, -9.2f), new Vector3(13.5f * Spread, 1.5f * ElevScale, 14.5f * Spread), upperGrassMat);
+        AddMatBox(parent, "EastRidge", ExpandPos(17.0f, 0.75f, -10.5f), new Vector3(14.5f * Spread, 1.5f * ElevScale, 14.5f * Spread), upperGrassMat);
         AddMatBox(parent, "WaterfallCliff", ExpandPos(8.2f, 1.4f, -12.5f), new Vector3(5.6f * Spread, 2.8f * ElevScale, 5.0f * Spread), _stonePbr!);
         AddMatBox(parent, "CliffTopGrass", ExpandPos(8.2f, 2.85f, -12.5f), new Vector3(5.7f * Spread, 0.25f * ElevScale, 5.1f * Spread), grassMat);
     }
@@ -325,16 +325,16 @@ public static class DioramaBuilder
     {
         var pathPoints = new[]
         {
-            new Vector3(-3.2f, 0.02f, 1.8f), new Vector3(-2.6f, 0.02f, 2.8f),
-            new Vector3(-1.4f, 0.02f, 3.2f), new Vector3(0.0f, 0.02f, 3.2f),
-            new Vector3(1.4f, 0.02f, 3.2f),  new Vector3(2.8f, 0.02f, 3.2f),
-            new Vector3(4.1f, 0.02f, 3.2f),  new Vector3(9.4f, 0.02f, 3.2f),
-            new Vector3(10.6f, 0.02f, 3.5f), new Vector3(-5.0f, 0.02f, 3.2f),
-            new Vector3(-7.5f, 0.02f, 3.2f), new Vector3(-9.2f, 0.02f, 4.5f),
-            new Vector3(-9.8f, 0.02f, 6.2f), new Vector3(-8.2f, 0.02f, 11.4f),
-            new Vector3(-4.2f, 0.02f, 12.6f), new Vector3(11.8f, 0.02f, 6.2f),
-            new Vector3(12.2f, 0.76f, 8.2f), new Vector3(4.6f, 0.02f, -1.8f),
-            new Vector3(4.6f, 0.02f, -4.2f)
+            new Vector3(-3.0f, 0.02f, 1.2f), new Vector3(-2.6f, 0.02f, 2.4f),
+            new Vector3(-1.2f, 0.02f, 2.6f), new Vector3(0.4f, 0.02f, 2.6f),
+            new Vector3(2.0f, 0.02f, 2.8f),  new Vector3(4.5f, 0.02f, 3.0f),
+            new Vector3(9.4f, 0.02f, 3.2f),  new Vector3(11.0f, 0.02f, 3.5f),
+            new Vector3(-5.0f, 0.02f, 2.6f), new Vector3(-6.8f, 0.02f, 2.6f),
+            new Vector3(-11.8f, 0.02f, 4.0f), new Vector3(-17.4f, 0.02f, 4.2f),
+            new Vector3(-11.2f, 0.02f, 6.8f), new Vector3(-11.0f, 0.02f, 11.4f),
+            new Vector3(-9.8f, 0.02f, 15.8f), new Vector3(12.2f, 0.02f, 5.2f),
+            new Vector3(12.8f, 0.76f, 6.8f), new Vector3(4.6f, 0.02f, -1.2f),
+            new Vector3(4.6f, 0.02f, -4.8f)
         };
         for (var i = 0; i < pathPoints.Length; i++)
         {
@@ -713,8 +713,8 @@ public static class DioramaBuilder
 
     private static void BuildAnimalHabitats(Node3D parent, DioramaResult result)
     {
-        // 1. Chicken Coop — Sunny farmhouse courtyard (4 base + 2 purchasable extra)
-        var coopPos = ExpandPos(-7.6f, 0.0f, 2.2f);
+        // 1. Chicken Coop — Clean courtyard south-west of Warehouse (4 base + 2 extra)
+        var coopPos = ExpandPos(-13.8f, 0.0f, 8.2f);
         var coopRoot = new Node3D { Name = "ChickenHabitat", Position = coopPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(coopRoot);
         BuildPaddockFence(coopRoot, 1.75f, 1.35f, openEastGate: true);
@@ -741,7 +741,7 @@ public static class DioramaBuilder
         RegisterActionSpot(parent, result, "coop", "Tavuk Kümesi", coopPos, 4.2f, 4.4f, "🥚 Tavuk", new Color("#FFD27D"));
 
         // 2. Cow Meadow & Barn — Spacious Çınar Avlusu (2 base + 2 purchasable extra)
-        var cowPos = ExpandPos(-11.9f, 0.0f, 7.8f);
+        var cowPos = ExpandPos(-20.8f, 0.0f, 12.6f);
         var cowRoot = new Node3D { Name = "CowHabitat", Position = cowPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(cowRoot);
         BuildPaddockFence(cowRoot, 2.45f, 2.15f, openEastGate: true);
@@ -770,7 +770,7 @@ public static class DioramaBuilder
         RegisterActionSpot(parent, result, "cow_barn", "İnek Ahırı", cowPos, 5.2f, 5.2f, "🥛 İnek", new Color("#FFF0B8"));
 
         // 3. Sheep Meadow Paddock — Detailed Sheep Herd (2 base + 2 extra)
-        var sheepPos = ExpandPos(-9.8f, 0.0f, 14.2f);
+        var sheepPos = ExpandPos(-13.2f, 0.0f, 15.2f);
         var sheepRoot = new Node3D { Name = "SheepHabitat", Position = sheepPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(sheepRoot);
         BuildPaddockFence(sheepRoot, 2.15f, 1.75f, openEastGate: true);
@@ -790,7 +790,7 @@ public static class DioramaBuilder
         RegisterActionSpot(parent, result, "sheep_pen", "Koyun Ağılı", sheepPos, 4.6f, 4.4f, "🐑 Koyun", new Color("#DCD2C0"));
 
         // 4. Pig Organic Yard (2 base + 2 extra)
-        var pigPos = ExpandPos(-4.8f, 0.0f, 14.5f);
+        var pigPos = ExpandPos(-20.8f, 0.0f, 19.6f);
         var pigRoot = new Node3D { Name = "PigHabitat", Position = pigPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(pigRoot);
         BuildPaddockFence(pigRoot, 1.95f, 1.65f, openEastGate: true);
@@ -811,7 +811,7 @@ public static class DioramaBuilder
         RegisterActionSpot(parent, result, "pig_pen", "Domuz Padoku", pigPos, 4.2f, 4.0f, "🐷 Domuz", new Color("#DCD2C0"));
 
         // 5. Apiary & Orchard Hives — Güneş Terasları (4 Hives + 4 bees)
-        var beePos = ExpandPos(10.0f, 0.76f, 14.6f);
+        var beePos = ExpandPos(11.8f, 0.76f, 16.2f);
         var beeRoot = new Node3D { Name = "BeeHabitat", Position = beePos, Scale = Vector3.One * ModelScale };
         parent.AddChild(beeRoot);
         foreach (var bx in new[] { -0.95f, -0.32f, 0.32f, 0.95f })
@@ -857,22 +857,22 @@ public static class DioramaBuilder
     {
         var treePositions = new[]
         {
-            new Vector3(-14.2f, 1.2f, -10.8f),
-            new Vector3(-3.2f,  1.2f, -10.4f),
-            new Vector3( 11.2f, 1.5f, -3.2f),
-            new Vector3( 12.6f, 0.0f,  7.4f),
-            new Vector3(-14.8f, 0.0f, 10.6f),
-            new Vector3( -2.2f, 0.0f, 13.6f),
-            new Vector3(-22.0f, 0.9f, -18.0f),
-            new Vector3(-26.0f, 0.9f, -11.5f),
-            new Vector3(-22.5f, 0.0f,  1.5f),
-            new Vector3(-19.5f, 0.0f, 16.5f),
-            new Vector3( -8.5f, 0.0f, 19.0f),
-            new Vector3( 23.0f, 0.0f, 16.5f),
-            new Vector3( 22.0f, 0.0f, -1.5f),
-            new Vector3( 21.5f, 1.5f, -14.5f),
-            new Vector3(  1.2f, 1.4f, -21.5f),
-            new Vector3(-17.5f, 1.4f, -21.0f)
+            new Vector3(-12.2f, 1.2f, -12.6f),
+            new Vector3( -3.0f, 1.2f, -10.5f),
+            new Vector3( 12.0f, 1.5f,  -2.2f),
+            new Vector3( 11.4f, 0.76f,  7.2f),
+            new Vector3(-16.5f, 0.0f,  11.0f),
+            new Vector3( -4.0f, 0.0f,  15.6f),
+            new Vector3(-28.0f, 0.9f, -18.5f),
+            new Vector3(-30.5f, 0.9f, -12.0f),
+            new Vector3(-26.0f, 0.0f,   1.8f),
+            new Vector3(-25.8f, 0.0f,  19.2f),
+            new Vector3( -7.5f, 0.0f,  21.0f),
+            new Vector3( 24.5f, 0.0f,  18.5f),
+            new Vector3( 23.5f, 0.0f,  -1.5f),
+            new Vector3( 23.0f, 1.5f, -15.5f),
+            new Vector3(  1.2f, 1.4f, -24.5f),
+            new Vector3(-18.5f, 1.4f, -24.5f)
         };
 
         for (var i = 0; i < treePositions.Length; i++)
@@ -897,16 +897,16 @@ public static class DioramaBuilder
             }
         }
 
-        // Extra courtyard benches, flower beds, barrels, and lanterns for rich cozy detail
-        foreach (var bp in new[] { new Vector3(-4.2f, 0, 2.2f), new Vector3(11.4f, 0.76f, 6.2f), new Vector3(9.4f, 0, 5.2f) })
+        // Extra courtyard benches, flower beds, and lanterns cleanly clear of plots and barns
+        foreach (var bp in new[] { new Vector3(-5.8f, 0, 2.2f), new Vector3(11.4f, 0.76f, 6.4f), new Vector3(10.6f, 0, 5.2f) })
             GlbHelper.Spawn(parent, "res://assets/models/realistic/painted_wooden_bench/painted_wooden_bench.gltf", ExpandPos(bp), Vector3.One * (0.88f * ModelScale), rotYDeg: bp.X * 12f);
 
-        foreach (var rp in new[] { new Vector3(4.6f, 0, -4.8f), new Vector3(9.1f, 0, -2.5f), new Vector3(9.4f, 0, 8.6f), new Vector3(-18.8f, 0, 12.2f), new Vector3(-15.5f, 0.9f, -11.5f) })
+        foreach (var rp in new[] { new Vector3(5.6f, 0, -4.5f), new Vector3(9.4f, 0, -2.5f), new Vector3(9.4f, 0, 8.6f), new Vector3(-24.2f, 0, 10.2f), new Vector3(-19.5f, 0.9f, -12.5f) })
         {
             GlbHelper.Spawn(parent, "res://assets/models/realistic/boulder_01/boulder_01.gltf", ExpandPos(rp), Vector3.One * (0.72f * ModelScale), rotYDeg: rp.X * 28f);
         }
 
-        var shrubSpots = new[] { new Vector3(-9.4f, 1.2f, -3.2f), new Vector3(-3.3f, 1.2f, -3.2f), new Vector3(4.5f, 0, 5.2f), new Vector3(9.0f, 0, 1.4f), new Vector3(-5.0f, 0, 11.8f), new Vector3(1.5f, 0, 12.2f), new Vector3(-2.5f, 1.2f, -6.2f), new Vector3(12.2f, 0.76f, 12.5f) };
+        var shrubSpots = new[] { new Vector3(-11.4f, 1.2f, -4.2f), new Vector3(-3.8f, 1.2f, -3.5f), new Vector3(4.8f, 0, 5.2f), new Vector3(9.6f, 0, 1.4f), new Vector3(-6.2f, 0, 12.6f), new Vector3(2.2f, 0, 12.8f), new Vector3(-2.6f, 1.2f, -6.2f), new Vector3(13.6f, 0.76f, 14.2f) };
         for (var i = 0; i < shrubSpots.Length; i++)
         {
             var path = i % 2 == 0 ? "res://assets/models/realistic/shrub_01/shrub_01.gltf" : "res://assets/models/realistic/shrub_02/shrub_02.gltf";
@@ -916,13 +916,13 @@ public static class DioramaBuilder
 
         for (var i = 0; i < 10; i++)
         {
-            var fpos = i < 6 ? new Vector3(-4.5f + i * 1.45f, 0.0f, 12.4f) : new Vector3(-8.5f + (i - 6) * 2.1f, 1.2f, -2.5f);
+            var fpos = i < 6 ? new Vector3(-4.5f + i * 1.45f, 0.0f, 16.0f) : new Vector3(-10.5f + (i - 6) * 2.1f, 1.2f, -2.8f);
             var flowerPath = i % 2 == 0 ? "res://assets/models/realistic/flower_gazania/flower_gazania.gltf" : "res://assets/models/realistic/flower_ursinia/flower_ursinia.gltf";
             GlbHelper.Spawn(parent, flowerPath, ExpandPos(fpos), Vector3.One * (1.15f * ModelScale), rotYDeg: i * 35f);
             GlbHelper.Spawn(parent, "res://assets/models/realistic/grass_medium_01/grass_medium_01.gltf", ExpandPos(fpos + new Vector3(0.35f, 0, 0.25f)), Vector3.One * ModelScale);
         }
 
-        foreach (var lp in new[] { new Vector3(-2.8f, 0, 1.6f), new Vector3(4.2f, 0, 2.0f), new Vector3(-8.6f, 0, 4.0f), new Vector3(10.2f, 0, 2.6f) })
+        foreach (var lp in new[] { new Vector3(-2.8f, 0, 1.4f), new Vector3(4.4f, 0, 2.2f), new Vector3(-11.2f, 0, 4.4f), new Vector3(10.6f, 0, 2.6f) })
         {
             GlbHelper.Spawn(parent, "res://assets/models/realistic/wooden_lantern_01/wooden_lantern_01.gltf", ExpandPos(lp + new Vector3(0, 0.02f, 0)), Vector3.One * (1.4f * ModelScale));
         }
@@ -930,12 +930,12 @@ public static class DioramaBuilder
 
     private static void BuildMainIrrigationCanalAndValve(Node3D parent, DioramaResult result)
     {
-        AddMatBox(parent, "MainCanalBed", ExpandPos(2.9f, 0.02f, 5.2f), new Vector3(0.75f * ModelScale, 0.14f, 10.2f * Spread), _stonePbr!);
+        AddMatBox(parent, "MainCanalBed", ExpandPos(3.8f, 0.02f, 7.2f), new Vector3(0.75f * ModelScale, 0.14f, 12.8f * Spread), _stonePbr!);
         var canalWaterMat = PbrMaterialFactory.CreateWater(RiverBlue, 0.88f);
         result.MainCanalWaterMat = canalWaterMat;
-        AddMatBox(parent, "MainCanalWater", ExpandPos(2.9f, 0.09f, 5.2f), new Vector3(0.45f * ModelScale, 0.08f, 10.0f * Spread), canalWaterMat);
+        AddMatBox(parent, "MainCanalWater", ExpandPos(3.8f, 0.09f, 7.2f), new Vector3(0.45f * ModelScale, 0.08f, 12.5f * Spread), canalWaterMat);
 
-        var valvePos = ExpandPos(2.9f, 0.0f, 0.6f);
+        var valvePos = ExpandPos(3.8f, 0.0f, 0.8f);
         var valveNode = new Node3D { Name = "MainValve", Position = valvePos, Scale = Vector3.One * ModelScale };
         parent.AddChild(valveNode);
         var valveMat = new StandardMaterial3D { AlbedoColor = CopperMatte, Metallic = 0.55f, Roughness = 0.32f };
@@ -944,7 +944,8 @@ public static class DioramaBuilder
         valveNode.AddChild(new MeshInstance3D { Name = "ValveWheel", Position = new Vector3(0, 0.56f, 0), Mesh = new CylinderMesh { TopRadius = 0.28f, BottomRadius = 0.28f, Height = 0.08f, RadialSegments = 16 }, MaterialOverride = valveMat });
         RegisterActionSpot(parent, result, "valve", "Ana Su Vanası", valvePos, 2.6f, 3.2f, "⚙ Vana", new Color("#FFD27D"));
 
-        var pump = new Node3D { Name = "WaterPump", Position = ExpandPos(2.4f, 0.0f, -4.5f), Scale = Vector3.One * ModelScale, Visible = false };
+        // WaterPump sits cleanly on flat lower ground east of UpperTerrace (X=4.3 > 3.5)
+        var pump = new Node3D { Name = "WaterPump", Position = ExpandPos(4.3f, 0.0f, -6.4f), Scale = Vector3.One * ModelScale, Visible = false };
         parent.AddChild(pump);
         AddMatBox(pump, "PumpBase", new Vector3(0, 0.25f, 0), new Vector3(0.9f, 0.5f, 0.9f), _stonePbr!);
         AddCylinder(pump, "PumpTank", new Vector3(0, 0.85f, 0), 0.34f, 0.8f, CopperMatte, roughness: 0.35f);
@@ -954,11 +955,12 @@ public static class DioramaBuilder
 
     private static void BuildWaterReservoir(Node3D parent, DioramaResult result)
     {
-        var resPos = ExpandPos(3.6f, 0.0f, -3.5f);
+        // Unburied stone reservoir tank on flat ground east of UpperTerrace
+        var resPos = ExpandPos(4.6f, 0.0f, -3.2f);
         var res = new Node3D { Name = "WaterReservoir", Position = resPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(res);
         res.AddChild(new MeshInstance3D { Name = "ReservoirWalls", Position = new Vector3(0, 0.45f, 0), Mesh = new CylinderMesh { TopRadius = 1.45f, BottomRadius = 1.55f, Height = 0.9f, RadialSegments = 24 }, MaterialOverride = _stonePbr });
-        var waterFill = new MeshInstance3D { Name = "ReservoirWater", Position = new Vector3(0, 0.65f, 0), Mesh = new CylinderMesh { TopRadius = 1.2f, BottomRadius = 1.2f, Height = 0.45f, RadialSegments = 24 }, MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.9f) };
+        var waterFill = new MeshInstance3D { Name = "ReservoirWater", Position = new Vector3(0, 0.72f, 0), Mesh = new CylinderMesh { TopRadius = 1.2f, BottomRadius = 1.2f, Height = 0.45f, RadialSegments = 24 }, MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.9f) };
         res.AddChild(waterFill);
         result.ReservoirWaterMesh = waterFill;
         RegisterActionSpot(parent, result, "reservoir", "Su Rezervuarı", resPos, 4.0f, 3.6f, "💧 Rezervuar", new Color("#7EE8FA"));
@@ -968,14 +970,14 @@ public static class DioramaBuilder
     {
         (string Id, string Title, int Level, Vector3 Pos)[] barriers =
         {
-            ("gunes_teraslari", "Güneş Terasları", 3, ExpandPos(12.0f, 0.35f, 10.5f)),
-            ("cinar_avlusu", "Çınar Avlusu", 5, ExpandPos(-10.2f, 0.35f, 5.4f)),
-            ("degirmen_deresi", "Değirmen Deresi", 7, ExpandPos(5.4f, 0.35f, -5.8f)),
-            ("zeytin_tepesi", "Zeytin Tepesi", 9, ExpandPos(-19.5f, 1.0f, -11.5f)),
-            ("sis_bahceleri", "Sis Bahçeleri", 11, ExpandPos(-0.6f, 1.45f, -4.2f)),
-            ("pazar_meydani", "Pazar Meydanı", 13, ExpandPos(9.6f, 0.35f, 3.8f)),
-            ("altin_ovasi", "Altın Ovası", 15, ExpandPos(13.5f, 0.35f, 18.0f)),
-            ("vadi_konagi", "Vadi Konağı", 18, ExpandPos(-10.5f, 1.6f, -15.2f))
+            ("gunes_teraslari", "Güneş Terasları", 3, ExpandPos(11.0f, 0.35f, 9.5f)),
+            ("cinar_avlusu", "Çınar Avlusu", 5, ExpandPos(-11.2f, 0.35f, 10.2f)),
+            ("degirmen_deresi", "Değirmen Deresi", 7, ExpandPos(6.4f, 0.35f, -5.2f)),
+            ("zeytin_tepesi", "Zeytin Tepesi", 9, ExpandPos(-21.2f, 1.0f, -12.0f)),
+            ("sis_bahceleri", "Sis Bahçeleri", 11, ExpandPos(-1.6f, 1.45f, -3.2f)),
+            ("pazar_meydani", "Pazar Meydanı", 13, ExpandPos(10.0f, 0.35f, 3.6f)),
+            ("altin_ovasi", "Altın Ovası", 15, ExpandPos(14.0f, 0.35f, 19.5f)),
+            ("vadi_konagi", "Vadi Konağı", 18, ExpandPos(-10.5f, 1.6f, -17.5f))
         };
         foreach (var b in barriers)
         {
@@ -999,11 +1001,11 @@ public static class DioramaBuilder
     {
         (string Id, Vector3 Pos)[] workshops =
         {
-            ("bakery", ExpandPos(-11.4f, 1.2f, -4.5f) + new Vector3(0, 8.8f, 0)),
-            ("mill", ExpandPos(4.5f, 0.0f, -6.5f) + new Vector3(0, 7.8f, 0)),
-            ("dairy", ExpandPos(-11.2f, 0.0f, -0.8f) + new Vector3(0, 6.2f, 0)),
-            ("loom", ExpandPos(-6.0f, 0.0f, 10.2f) + new Vector3(0, 5.4f, 0)),
-            ("jam_kitchen", ExpandPos(12.2f, 0.0f, -0.4f) + new Vector3(0, 6.2f, 0))
+            ("bakery", ExpandPos(-14.6f, 0.0f, 2.2f) + new Vector3(0, 8.8f, 0)),
+            ("mill", ExpandPos(5.0f, 0.0f, -7.2f) + new Vector3(0, 7.8f, 0)),
+            ("dairy", ExpandPos(-20.2f, 0.0f, 2.5f) + new Vector3(0, 6.2f, 0)),
+            ("loom", ExpandPos(-7.2f, 0.0f, 16.2f) + new Vector3(0, 5.4f, 0)),
+            ("jam_kitchen", ExpandPos(16.0f, 0.0f, -0.2f) + new Vector3(0, 6.2f, 0))
         };
 
         foreach (var w in workshops)
@@ -1045,7 +1047,7 @@ public static class DioramaBuilder
 
     private static void BuildDairyAndLoom(Node3D parent, DioramaResult result)
     {
-        var dairyPos = ExpandPos(-11.2f, 0.0f, -0.8f);
+        var dairyPos = ExpandPos(-20.2f, 0.0f, 2.5f);
         var dairy = new Node3D { Name = "DairyBuilding", Position = dairyPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(dairy);
         AddMatBox(dairy, "Base", new Vector3(0, 0.15f, 0), new Vector3(3.0f, 0.3f, 2.6f), _stonePbr!);
@@ -1056,11 +1058,12 @@ public static class DioramaBuilder
         AddCylinder(dairy, "MilkChurn2", new Vector3(1.65f, 0.35f, -0.2f), 0.2f, 0.65f, CopperMatte);
         RegisterActionSpot(parent, result, "dairy", "Mandıra", dairyPos, 4.4f, 5.6f, "🧀 Mandıra", new Color("#FFD27D"));
 
-        var loomPos = ExpandPos(-6.0f, 0.0f, 10.2f);
+        // Loom placed near Sheep Pen (wool -> fabric) with warm timber/terracotta roof
+        var loomPos = ExpandPos(-7.2f, 0.0f, 16.2f);
         var loom = new Node3D { Name = "LoomWorkshop", Position = loomPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(loom);
         AddMatBox(loom, "Deck", new Vector3(0, 0.1f, 0), new Vector3(3.0f, 0.2f, 2.4f), _oakPbr!);
-        AddBox(loom, "Roof", new Vector3(0, 1.65f, 0), new Vector3(3.1f, 0.18f, 2.5f), TealRoof);
+        AddMatBox(loom, "Roof", new Vector3(0, 1.65f, 0), new Vector3(3.1f, 0.20f, 2.5f), _roofPbr!);
         foreach (var px in new[] { -1.35f, 1.35f })
         {
             AddMatBox(loom, $"PostL_{px}", new Vector3(px, 0.9f, -1.0f), new Vector3(0.14f, 1.5f, 0.14f), _oakDarkPbr!);
@@ -1068,9 +1071,9 @@ public static class DioramaBuilder
         }
         GlbHelper.Spawn(loom, "res://assets/models/realistic/spinning_wheel_01/spinning_wheel_01.gltf", new Vector3(-0.35f, 0.2f, 0.15f), Vector3.One * 0.95f);
         AddCylinder(loom, "FabricRed", new Vector3(0.65f, 0.45f, 0.4f), 0.22f, 0.85f, Terracotta, rotZ: 90);
-        RegisterActionSpot(parent, result, "loom", "Dokuma Tezgâhı", loomPos, 4.4f, 4.8f, "🧵 Dokuma", new Color("#9CE5F5"));
+        RegisterActionSpot(parent, result, "loom", "Dokuma Tezgâhı", loomPos, 4.4f, 4.8f, "🧵 Dokuma", new Color("#FFE07A"));
 
-        var jamPos = ExpandPos(12.2f, 0.0f, -0.4f);
+        var jamPos = ExpandPos(16.0f, 0.0f, -0.2f);
         var jam = new Node3D { Name = "JamKitchen", Position = jamPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(jam);
         AddMatBox(jam, "Base", new Vector3(0, 0.15f, 0), new Vector3(3.0f, 0.3f, 2.6f), _stonePbr!);
@@ -1083,7 +1086,7 @@ public static class DioramaBuilder
 
     private static void BuildOrchardAndPond(Node3D parent)
     {
-        foreach (var pos in new[] { new Vector3(11.0f, 0.76f, 13.8f), new Vector3(14.5f, 0.76f, 14.5f), new Vector3(18.0f, 0.76f, 14.8f) })
+        foreach (var pos in new[] { new Vector3(13.0f, 0.76f, 15.2f), new Vector3(16.5f, 0.76f, 15.6f), new Vector3(20.0f, 0.76f, 15.8f) })
         {
             var ot = new Node3D { Position = ExpandPos(pos), Scale = Vector3.One * ModelScale };
             parent.AddChild(ot);
@@ -1093,14 +1096,14 @@ public static class DioramaBuilder
             AddSphere(ot, $"FruitB_{pos.X}_{pos.Z}", new Vector3(-0.45f, 2.05f, 0.55f), 0.14f, new Color("#F2B830"));
         }
 
-        var pond = new Node3D { Name = "StonePond", Position = ExpandPos(0.5f, 0.03f, 11.4f), Scale = Vector3.One * ModelScale };
+        var pond = new Node3D { Name = "StonePond", Position = ExpandPos(1.5f, 0.03f, 14.4f), Scale = Vector3.One * ModelScale };
         parent.AddChild(pond);
         pond.AddChild(new MeshInstance3D { Name = "PondRim", Position = Vector3.Zero, Mesh = new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.7f, Height = 0.14f, RadialSegments = 24 }, MaterialOverride = _stonePbr });
         pond.AddChild(new MeshInstance3D { Name = "PondWater", Position = new Vector3(0, 0.04f, 0), Mesh = new CylinderMesh { TopRadius = 1.36f, BottomRadius = 1.36f, Height = 0.1f, RadialSegments = 24 }, MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.9f) });
         AddCylinder(pond, "LilyPad1", new Vector3(-0.4f, 0.1f, 0.2f), 0.22f, 0.03f, ForestGreen);
         AddCylinder(pond, "LilyPad2", new Vector3(0.35f, 0.1f, -0.3f), 0.18f, 0.03f, MeadowGreen);
 
-        var cinar = new Node3D { Name = "GiantCinarTree", Position = ExpandPos(-14.2f, 0, 5.2f), Scale = Vector3.One * ModelScale };
+        var cinar = new Node3D { Name = "GiantCinarTree", Position = ExpandPos(-18.5f, 0, 7.2f), Scale = Vector3.One * ModelScale };
         parent.AddChild(cinar);
         cinar.AddChild(new MeshInstance3D { Position = new Vector3(0, 1.4f, 0), Mesh = new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.52f, Height = 2.8f, RadialSegments = 18 }, MaterialOverride = _barkPbr });
         AddSphere(cinar, "BigCinarCrown1", new Vector3(0, 3.45f, 0), 1.82f, ForestGreen, 24, 16);

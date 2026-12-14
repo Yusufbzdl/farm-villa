@@ -13,8 +13,8 @@ public partial class IsometricCameraRig : Node3D
     [Export] public float MinOrthoSize { get; set; } = 14.0f;
     [Export] public float MaxOrthoSize { get; set; } = 96.0f;
     [Export] public float ZoomStep { get; set; } = 3.2f;
-    [Export] public Vector2 BoundsMin { get; set; } = new(-92, -88);
-    [Export] public Vector2 BoundsMax { get; set; } = new(92, 88);
+    [Export] public Vector2 BoundsMin { get; set; } = new(-120, -110);
+    [Export] public Vector2 BoundsMax { get; set; } = new(120, 110);
 
     public Camera3D? Camera { get; private set; }
     public bool IsGestureActive => _touchMoved || _touchPoints.Count >= 2;
@@ -166,6 +166,15 @@ public partial class IsometricCameraRig : Node3D
             Mathf.Clamp(target.X, BoundsMin.X, BoundsMax.X),
             0,
             Mathf.Clamp(target.Z, BoundsMin.Y, BoundsMax.Y));
+    }
+
+    /// <summary>Instantly places the camera (no smoothing). Used by preview capture and region focus.</summary>
+    public void SnapTo(Vector3 target, float orthoSize)
+    {
+        FocusOn(target);
+        Position = _targetPos;
+        SetOrthoSize(orthoSize);
+        if (Camera is not null) Camera.Size = _targetOrthoSize;
     }
 
     private void SetOrthoSize(float size)

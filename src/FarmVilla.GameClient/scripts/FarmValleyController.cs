@@ -76,6 +76,8 @@ public partial class FarmValleyController : Node3D
     private double _ambientTime;
     private int _previewFrames;
     private bool _capturePreviewMode;
+    private string _previewOutPath = @"c:\FARM\preview_current.png";
+    private (float X, float Z, float Size)? _previewCam;
 
     private static readonly (string Key, string Label)[] Seasons =
     {
@@ -134,11 +136,32 @@ public partial class FarmValleyController : Node3D
         _hud = GetNode<ResponsiveHudController>("ResponsiveHud");
         WireHudEvents();
 
-        LoadAndReconcileSave();
+        var cliArgs = OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
+        _capturePreviewMode = cliArgs.Contains("--capture-preview");
+        var freshPreview = _capturePreviewMode && cliArgs.Contains("--preview-fresh");
+        foreach (var arg in cliArgs)
+        {
+            if (arg.StartsWith("--preview-out=", StringComparison.Ordinal))
+                _previewOutPath = arg["--preview-out=".Length..];
+            else if (arg.StartsWith("--preview-cam=", StringComparison.Ordinal))
+            {
+                var parts = arg["--preview-cam=".Length..].Split(',');
+                if (parts.Length == 3
+                    && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cx)
+                    && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cz)
+                    && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cs))
+                    _previewCam = (cx, cz, cs);
+            }
+        }
+
+        if (freshPreview)
+            _warehouse.TryAddAll("compost_standard", 1);
+        else
+            LoadAndReconcileSave();
         ApplySeasonAtmosphere();
         RefreshHud();
-        _capturePreviewMode = System.Linq.Enumerable.Contains(OS.GetCmdlineArgs(), "--capture-preview")
-            || System.Linq.Enumerable.Contains(OS.GetCmdlineUserArgs(), "--capture-preview");
+        if (_previewCam is { } pc)
+            _cameraRig.SnapTo(new Vector3(pc.X, 0, pc.Z), pc.Size);
         TelemetryService.LogEvent(TelemetryLogPath, "Session", $"Started at Level {_progression.Level}, Gold {_progression.Gold}");
     }
 
@@ -242,9 +265,10 @@ public partial class FarmValleyController : Node3D
             _previewFrames++;
             if (_previewFrames == 12)
             {
-                GetViewport().GetTexture().GetImage().SavePng(@"c:\FARM\preview_current.png");
+                GetViewport().GetTexture().GetImage().SavePng(_previewOutPath);
                 GetTree().Quit();
             }
+            return; // Preview runs never touch the player's save file
         }
 
         _autoSaveTimer += delta;
@@ -530,57 +554,57 @@ public partial class FarmValleyController : Node3D
 
         (float X, float Y, float Z, int Elev, string RegionId, bool StartConn, int ExtraTier)[] specs =
         {
-            // Eski Kaynak (8 base plots + 2 purchasable plots = 10 arsalar!)
-            (-3.8f, 0.0f, 4.6f, 0, "eski_kaynak", true, 0),
-            (-1.3f, 0.0f, 4.6f, 0, "eski_kaynak", true, 0),
-            ( 1.2f, 0.0f, 4.6f, 0, "eski_kaynak", true, 0),
-            (-3.8f, 0.0f, 7.1f, 0, "eski_kaynak", true, 0),
-            (-1.3f, 0.0f, 7.1f, 0, "eski_kaynak", false, 0),
-            ( 1.2f, 0.0f, 7.1f, 0, "eski_kaynak", false, 0),
-            (-3.8f, 0.0f, 9.6f, 0, "eski_kaynak", false, 0),
-            (-1.3f, 0.0f, 9.6f, 0, "eski_kaynak", false, 0),
+            // Eski Kaynak (8 base plots + 2 purchasable plots = 10 arsalar, geniş 3.1-3.2 birim aralıklı!)
+            (-4.2f, 0.0f,  4.5f, 0, "eski_kaynak", true, 0),
+            (-1.1f, 0.0f,  4.5f, 0, "eski_kaynak", true, 0),
+            ( 2.0f, 0.0f,  4.5f, 0, "eski_kaynak", true, 0),
+            (-4.2f, 0.0f,  7.7f, 0, "eski_kaynak", true, 0),
+            (-1.1f, 0.0f,  7.7f, 0, "eski_kaynak", false, 0),
+            ( 2.0f, 0.0f,  7.7f, 0, "eski_kaynak", false, 0),
+            (-4.2f, 0.0f, 10.9f, 0, "eski_kaynak", false, 0),
+            (-1.1f, 0.0f, 10.9f, 0, "eski_kaynak", false, 0),
             // Extra purchasable land plots in Eski Kaynak
-            ( 1.2f, 0.0f, 9.6f, 0, "eski_kaynak", false, 1),
-            (-3.8f, 0.0f, 12.1f, 0, "eski_kaynak", false, 2),
-            // Güneş Terasları (6 plots)
-            (-10.5f, 1.2f, -9.8f, 1, "gunes_teraslari", false, 0),
-            (-7.8f,  1.2f, -9.8f, 1, "gunes_teraslari", false, 0),
-            ( 10.8f, 0.76f,  7.6f, 1, "gunes_teraslari", false, 0),
-            ( 13.5f, 0.76f,  7.6f, 1, "gunes_teraslari", false, 0),
-            ( 10.8f, 0.76f, 10.4f, 1, "gunes_teraslari", false, 0),
-            ( 13.5f, 0.76f, 10.4f, 1, "gunes_teraslari", false, 0),
-            // Çınar Avlusu (4 feed-crop plots)
-            (-15.5f, 0.0f,  2.2f, 0, "cinar_avlusu", false, 0),
-            (-15.5f, 0.0f,  4.8f, 0, "cinar_avlusu", false, 0),
-            (-15.5f, 0.0f, 11.4f, 0, "cinar_avlusu", false, 0),
-            (-13.0f, 0.0f, 12.2f, 0, "cinar_avlusu", false, 0),
+            ( 2.0f, 0.0f, 10.9f, 0, "eski_kaynak", false, 1),
+            (-1.1f, 0.0f, 14.1f, 0, "eski_kaynak", false, 2),
+            // Güneş Terasları (6 plots — all grouped cleanly on the sunny east terrace)
+            (12.2f, 0.76f,  8.2f, 1, "gunes_teraslari", false, 0),
+            (15.4f, 0.76f,  8.2f, 1, "gunes_teraslari", false, 0),
+            (18.6f, 0.76f,  8.2f, 1, "gunes_teraslari", false, 0),
+            (12.2f, 0.76f, 11.4f, 1, "gunes_teraslari", false, 0),
+            (15.4f, 0.76f, 11.4f, 1, "gunes_teraslari", false, 0),
+            (18.6f, 0.76f, 11.4f, 1, "gunes_teraslari", false, 0),
+            // Çınar Avlusu (4 feed-crop plots framing the livestock meadow)
+            (-26.5f, 0.0f, 12.0f, 0, "cinar_avlusu", false, 0),
+            (-26.5f, 0.0f, 15.2f, 0, "cinar_avlusu", false, 0),
+            (-14.5f, 0.0f, 21.8f, 0, "cinar_avlusu", false, 0),
+            (-11.2f, 0.0f, 21.8f, 0, "cinar_avlusu", false, 0),
             // Değirmen Deresi (4 creek plots)
-            ( 10.2f, 0.0f, -2.5f, 0, "degirmen_deresi", false, 0),
-            ( 12.8f, 0.0f, -2.5f, 0, "degirmen_deresi", false, 0),
-            ( 15.2f, 1.5f, -6.5f, 1, "degirmen_deresi", false, 0),
-            ( 17.8f, 1.5f, -6.5f, 1, "degirmen_deresi", false, 0),
+            (11.2f, 0.0f, -1.8f, 0, "degirmen_deresi", false, 0),
+            (14.2f, 0.0f, -1.8f, 0, "degirmen_deresi", false, 0),
+            (17.5f, 1.5f, -6.5f, 1, "degirmen_deresi", false, 0),
+            (20.6f, 1.5f, -6.5f, 1, "degirmen_deresi", false, 0),
             // Zeytin & Bağ Tepesi (4 hill plots)
-            (-24.5f, 0.9f, -14.2f, 1, "zeytin_tepesi", false, 0),
-            (-21.8f, 0.9f, -17.5f, 1, "zeytin_tepesi", false, 0),
-            (-19.0f, 0.9f, -17.5f, 1, "zeytin_tepesi", false, 0),
-            (-24.5f, 0.9f, -17.0f, 1, "zeytin_tepesi", false, 0),
-            // Sis Bahçeleri (4 high-yield greenhouse plots)
-            (-0.6f,  1.2f, -8.8f, 1, "sis_bahceleri", false, 0),
-            ( 2.0f,  1.2f, -8.8f, 1, "sis_bahceleri", false, 0),
-            (-3.2f,  1.2f, -11.4f, 1, "sis_bahceleri", false, 0),
-            ( 2.0f,  1.2f, -11.4f, 1, "sis_bahceleri", false, 0),
+            (-29.5f, 0.9f, -14.2f, 1, "zeytin_tepesi", false, 0),
+            (-26.2f, 0.9f, -18.5f, 1, "zeytin_tepesi", false, 0),
+            (-22.8f, 0.9f, -18.5f, 1, "zeytin_tepesi", false, 0),
+            (-29.5f, 0.9f, -17.5f, 1, "zeytin_tepesi", false, 0),
+            // Sis Bahçeleri (4 greenhouse plots beside twin glasshouses)
+            ( 2.1f, 1.2f,  -5.8f, 1, "sis_bahceleri", false, 0),
+            ( 2.1f, 1.2f,  -8.8f, 1, "sis_bahceleri", false, 0),
+            ( 2.1f, 1.2f, -11.8f, 1, "sis_bahceleri", false, 0),
+            (-0.2f, 1.2f, -14.4f, 1, "sis_bahceleri", false, 0),
             // Altın Tahıl Ovası (6 golden plain plots)
-            ( 10.5f, 0.0f, 19.2f, 0, "altin_ovasi", false, 0),
-            ( 13.1f, 0.0f, 19.2f, 0, "altin_ovasi", false, 0),
-            ( 10.5f, 0.0f, 22.0f, 0, "altin_ovasi", false, 0),
-            ( 13.1f, 0.0f, 22.0f, 0, "altin_ovasi", false, 0),
-            ( 15.8f, 0.0f, 23.8f, 0, "altin_ovasi", false, 0),
-            ( 18.4f, 0.0f, 23.8f, 0, "altin_ovasi", false, 0),
+            (10.5f, 0.0f, 21.8f, 0, "altin_ovasi", false, 0),
+            (13.6f, 0.0f, 21.8f, 0, "altin_ovasi", false, 0),
+            (10.5f, 0.0f, 25.0f, 0, "altin_ovasi", false, 0),
+            (13.6f, 0.0f, 25.0f, 0, "altin_ovasi", false, 0),
+            (16.8f, 0.0f, 26.8f, 0, "altin_ovasi", false, 0),
+            (20.0f, 0.0f, 26.8f, 0, "altin_ovasi", false, 0),
             // Vadi Konağı & Seyir (4 estate garden plots)
-            (-7.2f,  1.4f, -18.5f, 1, "vadi_konagi", false, 0),
-            (-7.2f,  1.4f, -21.2f, 1, "vadi_konagi", false, 0),
-            (-15.5f, 1.4f, -18.5f, 1, "vadi_konagi", false, 0),
-            (-15.5f, 1.4f, -21.2f, 1, "vadi_konagi", false, 0)
+            (-6.8f,  1.4f, -22.2f, 1, "vadi_konagi", false, 0),
+            (-6.8f,  1.4f, -25.4f, 1, "vadi_konagi", false, 0),
+            (-16.2f, 1.4f, -22.2f, 1, "vadi_konagi", false, 0),
+            (-16.2f, 1.4f, -25.4f, 1, "vadi_konagi", false, 0)
         };
 
         for (var i = 0; i < specs.Length; i++)
@@ -1611,7 +1635,7 @@ public partial class FarmValleyController : Node3D
             if (_unlockedRegionIds.Contains("pazar_meydani"))
                 earned = (int)Math.Round(earned * 1.15);
             _audio.PlayCoinChime();
-            _popups.Spawn(DioramaBuilder.ExpandPos(11.6f, 1.5f, 3.8f), $"+{earned} Altın", new Color("#FFD27D"));
+            _popups.Spawn(DioramaBuilder.ExpandPos(12.6f, 1.5f, 3.8f), $"+{earned} Altın", new Color("#FFD27D"));
             _progression.AddGold(earned);
             _progression.AddEarnedXp(Math.Max(1, earned / 10), _catalog.Levels);
             _marketTick = (_marketTick + 1) % 10;
@@ -1751,7 +1775,7 @@ public partial class FarmValleyController : Node3D
             _progression.AddEarnedXp(gainXp, _catalog.Levels);
             QuestService.RecordProgress(_quests, "q_animals_3", 1);
             _audio.PlayHarvestChime();
-            var popPos = _diorama.AnimalHomePositions.GetValueOrDefault(animalId, DioramaBuilder.ExpandPos(-11.9f, 0f, 7.8f));
+            var popPos = _diorama.AnimalHomePositions.GetValueOrDefault(animalId, DioramaBuilder.ExpandPos(-18.5f, 0f, 12.6f));
             _popups.Spawn(popPos, $"+{collected} {GetItemDisplayName(pen.Definition.OutputItemId)} (+{gainXp} XP)", new Color("#FFD27D"));
             actions.Add("toplandı");
         }
@@ -1931,15 +1955,15 @@ public partial class FarmValleyController : Node3D
     {
         var raw = regionId switch
         {
-            "gunes_teraslari" => new Vector3(13.5f, 0, 9.5f),
-            "cinar_avlusu" => new Vector3(-11.5f, 0, 7.5f),
-            "degirmen_deresi" => new Vector3(7.5f, 0, -5.5f),
-            "zeytin_tepesi" => new Vector3(-21.5f, 0, -15.5f),
-            "sis_bahceleri" => new Vector3(-0.5f, 0, -9.5f),
-            "pazar_meydani" => new Vector3(13.0f, 0, 3.2f),
-            "altin_ovasi" => new Vector3(14.5f, 0, 21.0f),
-            "vadi_konagi" => new Vector3(-10.5f, 0, -19.0f),
-            _ => new Vector3(-2.6f, 0, 1.2f)
+            "gunes_teraslari" => new Vector3(15.5f, 0, 10.5f),
+            "cinar_avlusu" => new Vector3(-16.5f, 0, 13.5f),
+            "degirmen_deresi" => new Vector3(9.0f, 0, -5.5f),
+            "zeytin_tepesi" => new Vector3(-25.5f, 0, -16.5f),
+            "sis_bahceleri" => new Vector3(-0.2f, 0, -9.0f),
+            "pazar_meydani" => new Vector3(14.5f, 0, 3.2f),
+            "altin_ovasi" => new Vector3(15.5f, 0, 24.0f),
+            "vadi_konagi" => new Vector3(-11.2f, 0, -23.0f),
+            _ => new Vector3(-2.6f, 0, 1.8f)
         };
         _cameraRig.FocusOn(DioramaBuilder.ExpandPos(raw));
     }
@@ -1956,9 +1980,9 @@ public partial class FarmValleyController : Node3D
         var idx = _placedDecorations.Count;
         Vector3[] decorSlots =
         {
-            new(-5.2f, 0, 1.8f), new(-3.4f, 0, 2.0f), new(-1.6f, 0, 2.0f), new(0.2f, 0, 2.0f),
-            new(-5.8f, 0, 4.8f), new(-5.8f, 0, 7.4f), new(-5.8f, 0, 9.4f), new(-3.2f, 0, 9.8f),
-            new(3.8f, 0, 4.8f),  new(3.8f, 0, 7.4f),  new(9.6f, 0, 7.2f),  new(12.6f, 0, 6.8f)
+            new(-6.0f, 0, 1.8f), new(-3.6f, 0, 2.2f), new(-1.2f, 0, 2.2f), new(0.2f, 0, 2.2f),
+            new(-6.4f, 0, 5.2f), new(-6.4f, 0, 9.6f), new(-6.4f, 0, 12.2f), new(-3.4f, 0, 13.8f),
+            new(4.8f, 0, 5.2f),  new(4.8f, 0, 8.0f),  new(10.6f, 0, 7.2f),  new(13.2f, 0, 6.8f)
         };
         var baseSlot = DioramaBuilder.ExpandPos(decorSlots[idx % decorSlots.Length]);
         var ringOffset = (idx / decorSlots.Length) * 1.6f;
