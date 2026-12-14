@@ -194,7 +194,11 @@ public partial class FarmValleyController : Node3D
             var bob = kv.Key.Equals("bee", StringComparison.OrdinalIgnoreCase)
                 ? 0.08f + Mathf.Sin((float)_ambientTime * 5.2f + idxAnim) * 0.08f
                 : Mathf.Abs(Mathf.Sin((float)_ambientTime * 2.0f + idxAnim * 1.1f)) * 0.045f;
-            kv.Value.Position = new Vector3(0, bob, 0);
+            var swayZ = kv.Key.Equals("bee", StringComparison.OrdinalIgnoreCase)
+                ? Mathf.Cos((float)_ambientTime * 3.1f + idxAnim) * 0.14f
+                : Mathf.Sin((float)_ambientTime * 0.85f + idxAnim * 1.7f) * 0.08f;
+            kv.Value.Position = new Vector3(swayZ, bob, 0);
+            kv.Value.RotationDegrees = new Vector3(0, Mathf.Sin((float)_ambientTime * 0.45f + idxAnim) * 8f, 0);
             idxAnim++;
         }
         for (var i = _waterSplashes.Count - 1; i >= 0; i--)
@@ -359,12 +363,20 @@ public partial class FarmValleyController : Node3D
                 var ratio = Math.Max(0.08f, (float)(resNode.StoredWater / Math.Max(1.0, resNode.Capacity)));
                 _diorama.ReservoirWaterMesh.Scale = new Vector3(1, ratio, 1);
             }
+            if (_diorama.WellBucketWater is not null)
+                _diorama.WellBucketWater.Visible = resNode.StoredWater > 1.0;
             if (_diorama.InteractivePins.TryGetValue("reservoir", out var resPin))
+            {
+                resPin.Visible = resNode.StoredWater < 30;
                 resPin.Text = $"💧 {resNode.StoredWater:0}/{resNode.Capacity:0}";
+            }
         }
 
         if (_diorama.InteractivePins.TryGetValue("valve", out var valvePin))
-            valvePin.Text = valveOpen ? "⚙ Vana: Açık" : "⚙ Vana: Kapalı";
+        {
+            valvePin.Visible = !valveOpen;
+            valvePin.Text = "⚙ Vana Kapalı";
+        }
 
         if (_buildings.TryGetValue("mill", out var millBld))
             millBld.HasRoadAndWaterConnection = valveOpen;
@@ -383,6 +395,9 @@ public partial class FarmValleyController : Node3D
             if (unlocked)
                 kv.Value.Tick(delta);
 
+            if (_diorama.AnimalWastePiles.TryGetValue(kv.Key, out var wastePile))
+                wastePile.Visible = unlocked && kv.Value.PendingWaste > 0;
+
             var spotKey = kv.Key switch
             {
                 "chicken" => "coop",
@@ -396,23 +411,23 @@ public partial class FarmValleyController : Node3D
                 var emoji = kv.Key switch { "chicken" => "🥚", "cow" => "🥛", "sheep" => "🐑", "pig" => "🐷", _ => "🍯" };
                 if (!unlocked)
                 {
-                    pin.Text = $"🔒 Sv.{kv.Value.Definition.UnlockLevel}";
-                    pin.Modulate = new Color("#DCD2C0");
+                    pin.Visible = false;
                 }
                 else if (kv.Value.PendingOutput > 0)
                 {
-                    pin.Text = $"{emoji} ★ Topla ({kv.Value.PendingOutput})";
+                    pin.Visible = true;
+                    pin.Text = $"{emoji} ★ +{kv.Value.PendingOutput}";
                     pin.Modulate = new Color("#FFE07A");
                 }
                 else if (kv.Value.State != AnimalHealthState.Happy)
                 {
+                    pin.Visible = true;
                     pin.Text = $"{emoji} ! Bakım";
-                    pin.Modulate = new Color("#FF8A95");
+                    pin.Modulate = new Color("#FF9A9E");
                 }
                 else
                 {
-                    pin.Text = $"{emoji} {kv.Value.Definition.DisplayName}";
-                    pin.Modulate = new Color("#C8F7C5");
+                    pin.Visible = false;
                 }
             }
         }
@@ -436,45 +451,64 @@ public partial class FarmValleyController : Node3D
                 var icon = kv.Key switch { "bakery" => "🍞", "mill" => "⚙", "dairy" => "🧀", "loom" => "🧵", _ => "🍓" };
                 if (kv.Value.LastStatus == ProductionStatus.OutputWarehouseFull)
                 {
-                    pin.Text = $"{icon} ! Ambar Dolu";
-                    pin.Modulate = new Color("#FF8A95");
+                    pin.Visible = true;
+                    pin.Text = $"{icon} ! Dolu";
+                    pin.Modulate = new Color("#FF9A9E");
                 }
                 else if (kv.Value.Queue.Count > 0 && !kv.Value.HasRoadAndWaterConnection)
                 {
-                    pin.Text = $"{icon} Su Kapalı";
-                    pin.Modulate = new Color("#FF8A95");
+                    pin.Visible = true;
+                    pin.Text = $"{icon} Su Yok";
+                    pin.Modulate = new Color("#FF9A9E");
                 }
                 else if (kv.Value.Queue.Count > 0)
                 {
-                    pin.Text = $"{icon} Üretiyor ({kv.Value.Queue.Count})";
+                    pin.Visible = true;
+                    pin.Text = $"{icon} %{Math.Clamp((int)(kv.Value.Queue[0].ElapsedSeconds / Math.Max(0.1, kv.Value.Queue[0].Recipe.DurationSeconds) * 100), 0, 99)}";
                     pin.Modulate = new Color("#FFE07A");
                 }
                 else
                 {
-                    pin.Text = $"{icon} {kv.Value.Definition.DisplayName}";
-                    pin.Modulate = new Color("#FFF0B8");
+                    pin.Visible = false;
                 }
             }
         }
 
         _compostStation.Tick(delta);
+        for (var c = 0; c < _diorama.CompostBinHeaps.Count; c++)
+        {
+            var heap = _diorama.CompostBinHeaps[c];
+            var fill = c switch
+            {
+                0 => _compostStation.ActiveBatches > 0 ? 1.0f : 0.35f,
+                1 => _compostStation.ActiveBatches > 0 ? 0.85f : 0.28f,
+                _ => _compostStation.ReadyStandardCompost > 0 ? 1.1f : 0.25f
+            };
+            heap.Scale = new Vector3(1, fill, 1);
+        }
         if (_diorama.InteractivePins.TryGetValue("compost", out var compPin))
         {
             if (_compostStation.ReadyStandardCompost > 0)
             {
-                compPin.Text = $"♻ ★ Kompost ({_compostStation.ReadyStandardCompost})";
+                compPin.Visible = true;
+                compPin.Text = $"♻ ★ +{ _compostStation.ReadyStandardCompost }";
                 compPin.Modulate = new Color("#FFE07A");
             }
             else if (_compostStation.ActiveBatches > 0)
             {
-                compPin.Text = $"♻ Çalışıyor ({_compostStation.ActiveBatches})";
+                compPin.Visible = true;
+                compPin.Text = $"♻ ({_compostStation.ActiveBatches})";
                 compPin.Modulate = new Color("#B8E986");
             }
             else
             {
-                compPin.Text = "♻ Kompost";
-                compPin.Modulate = new Color("#B8E986");
+                compPin.Visible = false;
             }
+        }
+        foreach (var staticPinKey in new[] { "farmhouse", "warehouse", "market", "greenhouse", "well" })
+        {
+            if (_diorama.InteractivePins.TryGetValue(staticPinKey, out var sp))
+                sp.Visible = false;
         }
     }
 
@@ -623,11 +657,20 @@ public partial class FarmValleyController : Node3D
             };
             AddChild(plotRoot);
 
+            // 3.0m x 3.0m soil bed (1.50f * 2.0 ModelScale = 3.0m) with stone & timber raised border
+            var stoneBorderMat = PbrMaterialFactory.Create("stone_wall", new Color("#B4AA98"), 0.5f, 0.9f, 0.7f, triplanar: false);
+            plotRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"PlotStoneBase_{i}",
+                Position = new Vector3(0, 0.05f, 0),
+                Mesh = new BoxMesh { Size = new Vector3(1.74f, 0.10f, 1.74f) },
+                MaterialOverride = stoneBorderMat
+            });
             plotRoot.AddChild(new MeshInstance3D
             {
                 Name = $"PlotFrame_{i}",
-                Position = new Vector3(0, 0.08f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(2.15f, 0.2f, 2.15f) },
+                Position = new Vector3(0, 0.11f, 0),
+                Mesh = new BoxMesh { Size = new Vector3(1.64f, 0.16f, 1.64f) },
                 MaterialOverride = frameMat
             });
 
@@ -636,20 +679,20 @@ public partial class FarmValleyController : Node3D
             {
                 Name = $"PlotSoil_{i}",
                 Position = new Vector3(0, 0.16f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(1.9f, 0.14f, 1.9f) },
+                Mesh = new BoxMesh { Size = new Vector3(1.50f, 0.14f, 1.50f) },
                 MaterialOverride = soilMat
             };
             plotRoot.AddChild(soilMesh);
 
             var furrowGroup = new Node3D { Name = $"Furrows_{i}", Visible = false };
             plotRoot.AddChild(furrowGroup);
-            foreach (var rz in new[] { -0.5f, 0f, 0.5f })
+            foreach (var rz in new[] { -0.42f, 0f, 0.42f })
             {
                 furrowGroup.AddChild(new MeshInstance3D
                 {
                     Name = $"Ridge_{i}_{rz:0.0}",
                     Position = new Vector3(0, 0.24f, rz),
-                    Mesh = new BoxMesh { Size = new Vector3(1.75f, 0.06f, 0.28f) },
+                    Mesh = new BoxMesh { Size = new Vector3(1.38f, 0.05f, 0.22f) },
                     MaterialOverride = soilMat
                 });
             }
@@ -658,8 +701,8 @@ public partial class FarmValleyController : Node3D
             plotRoot.AddChild(new MeshInstance3D
             {
                 Name = $"WaterGem_{i}",
-                Position = new Vector3(-0.95f, 0.28f, -0.95f),
-                Mesh = new SphereMesh { Radius = 0.12f, Height = 0.24f },
+                Position = new Vector3(-0.75f, 0.26f, -0.75f),
+                Mesh = new SphereMesh { Radius = 0.09f, Height = 0.18f },
                 MaterialOverride = waterDotMat
             });
 
@@ -670,7 +713,7 @@ public partial class FarmValleyController : Node3D
             {
                 Name = $"SelectionRing_{i}",
                 Position = new Vector3(0, 0.03f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(2.38f, 0.06f, 2.38f) },
+                Mesh = new BoxMesh { Size = new Vector3(1.88f, 0.06f, 1.88f) },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#F2B830"), EmissionEnabled = true, Emission = new Color("#F2B830"), EmissionEnergyMultiplier = 0.7f },
                 Visible = false
             };
@@ -680,8 +723,8 @@ public partial class FarmValleyController : Node3D
             var branchCanal = new MeshInstance3D
             {
                 Name = $"BranchCanal_{i}",
-                Position = new Vector3(1.12f, 0.065f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(0.70f, 0.05f, 0.20f) },
+                Position = new Vector3(0.96f, 0.075f, 0),
+                Mesh = new BoxMesh { Size = new Vector3(0.54f, 0.05f, 0.18f) },
                 MaterialOverride = branchCanalMat,
                 Visible = s.StartConn
             };
@@ -1227,43 +1270,58 @@ public partial class FarmValleyController : Node3D
 
     private void HarvestSinglePlot(PlotVisual plot)
     {
-        _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.Hoe);
         var prevLevel = _progression.Level;
         var harvestedCropId = plot.Logic.ActiveCrop?.Id ?? _selectedCropId;
-        var harvest = plot.Logic.TryHarvest(_backpack);
-        if (harvest.Success && _catalog.Crops.TryGetValue(harvestedCropId, out var cropDef))
+        void ExecuteHarvest()
         {
-            _progression.AddEarnedXp(cropDef.HarvestXp, _catalog.Levels);
-            _festival.AddPoints(5);
-            QuestService.RecordProgress(_quests, "q_harvest_3", 1);
-            _popups.Spawn(plot.PlotRoot.GlobalPosition, $"+{harvest.HarvestedQuantity} {cropDef.DisplayName}", new Color("#FFD27D"));
-            if (_progression.Level > prevLevel)
+            var harvest = plot.Logic.TryHarvest(_backpack);
+            if (harvest.Success && _catalog.Crops.TryGetValue(harvestedCropId, out var cropDef))
             {
-                _audio.PlayLevelUpChime();
-                _hud.ShowToast($"Seviye Atladın: Sv.{_progression.Level}!");
+                _progression.AddEarnedXp(cropDef.HarvestXp, _catalog.Levels);
+                _festival.AddPoints(5);
+                QuestService.RecordProgress(_quests, "q_harvest_3", 1);
+                SpawnFlyingHarvestOrb(plot.PlotRoot.GlobalPosition + new Vector3(0, 1.1f, 0), new Color("#FFD27D"));
+                _popups.Spawn(plot.PlotRoot.GlobalPosition, $"+{harvest.HarvestedQuantity} {cropDef.DisplayName}", new Color("#FFD27D"));
+                if (_progression.Level > prevLevel)
+                {
+                    _audio.PlayLevelUpChime();
+                    _hud.ShowToast($"Seviye Atladın: Sv.{_progression.Level}!");
+                }
+                else
+                {
+                    _audio.PlayHarvestChime();
+                    _hud.ShowToast($"+{harvest.HarvestedQuantity} {cropDef.DisplayName}");
+                }
             }
             else
             {
-                _audio.PlayHarvestChime();
-                _hud.ShowToast($"+{harvest.HarvestedQuantity} {cropDef.DisplayName}");
+                _hud.ShowToast(harvest.Reason ?? "Sırt çantası dolu.");
             }
+            RefreshHud();
         }
-        else
-        {
-            _hud.ShowToast(harvest.Reason ?? "Sırt çantası dolu.");
-        }
+        if (_capturePreviewMode) ExecuteHarvest();
+        else _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: ExecuteHarvest);
     }
 
     private void TillSinglePlot(PlotVisual plot)
     {
-        _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.Hoe);
-        if (!plot.IsTilled)
+        if (plot.IsTilled) return;
+        void ExecuteTill()
         {
-            plot.IsTilled = true;
-            _progression.AddEarnedXp(1, _catalog.Levels);
-            _audio.PlayPlantChime();
-            _popups.Spawn(plot.PlotRoot.GlobalPosition, "Sürüldü! (+1 XP)", new Color("#D8B888"));
+            if (!plot.IsTilled)
+            {
+                plot.IsTilled = true;
+                _progression.AddEarnedXp(1, _catalog.Levels);
+                _audio.PlayPlantChime();
+                var tw = CreateTween();
+                tw.TweenProperty(plot.SoilMesh, "scale", new Vector3(1.04f, 1.25f, 1.04f), 0.14f);
+                tw.TweenProperty(plot.SoilMesh, "scale", Vector3.One, 0.18f);
+                _popups.Spawn(plot.PlotRoot.GlobalPosition, "Sürüldü! (+1 XP)", new Color("#D8B888"));
+                RefreshHud();
+            }
         }
+        if (_capturePreviewMode) ExecuteTill();
+        else _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.Hoe, onArrive: ExecuteTill);
     }
 
     private void WaterSinglePlot(PlotVisual plot)
@@ -1278,22 +1336,25 @@ public partial class FarmValleyController : Node3D
             _hud.ShowToast("Toprak zaten ıslak.");
             return;
         }
-        if (_waterNetwork.Nodes.TryGetValue("ana_reservoir", out var waterRes))
+        if (_waterNetwork.Nodes.TryGetValue("ana_reservoir", out var waterRes) && waterRes.StoredWater < 2.5)
         {
-            if (waterRes.StoredWater < 2.5)
-            {
-                _hud.ShowToast("Su boş — Taş Kuyu'dan doldur!");
-                return;
-            }
-            waterRes.StoredWater = Math.Max(0, waterRes.StoredWater - 2.5);
+            _hud.ShowToast("Su boş — Taş Kuyu'dan doldur!");
+            return;
         }
-        _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.WateringCan);
-        var wasDry = plot.Logic.Moisture < 50;
-        plot.Logic.WaterManually(60);
-        if (wasDry) _progression.AddEarnedXp(2, _catalog.Levels);
-        SpawnWaterSplash(plot.PlotRoot.GlobalPosition + new Vector3(0, 0.7f, 0));
-        _audio.PlayWaterChime();
-        _popups.Spawn(plot.PlotRoot.GlobalPosition, wasDry ? "Sulandı! (+2 XP)" : "Sulandı!", new Color("#A9DCE3"));
+        void ExecuteWater()
+        {
+            if (_waterNetwork.Nodes.TryGetValue("ana_reservoir", out var res))
+                res.StoredWater = Math.Max(0, res.StoredWater - 2.5);
+            var wasDry = plot.Logic.Moisture < 50;
+            plot.Logic.WaterManually(60);
+            if (wasDry) _progression.AddEarnedXp(2, _catalog.Levels);
+            SpawnWaterSplash(plot.PlotRoot.GlobalPosition + new Vector3(0, 0.7f, 0));
+            _audio.PlayWaterChime();
+            _popups.Spawn(plot.PlotRoot.GlobalPosition, wasDry ? "Sulandı! (+2 XP)" : "Sulandı!", new Color("#A9DCE3"));
+            RefreshHud();
+        }
+        if (_capturePreviewMode) ExecuteWater();
+        else _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.WateringCan, onArrive: ExecuteWater);
     }
 
     private void PlantSinglePlot(PlotVisual plot, string cropId)
@@ -1319,12 +1380,38 @@ public partial class FarmValleyController : Node3D
             _hud.ShowToast($"{crop.DisplayName} için {crop.SeedCostGold} Altın gerekir.");
             return;
         }
-        if (plot.Logic.TryPlant(crop))
+        void ExecutePlant()
         {
-            _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.Hoe);
-            _audio.PlayPlantChime();
-            _popups.Spawn(plot.PlotRoot.GlobalPosition, $"{crop.DisplayName} Ekildi", new Color("#A8E08A"));
+            if (plot.Logic.TryPlant(crop))
+            {
+                _audio.PlayPlantChime();
+                var tw = CreateTween();
+                tw.TweenProperty(plot.SoilMesh, "scale", new Vector3(1.05f, 1.35f, 1.05f), 0.14f);
+                tw.TweenProperty(plot.SoilMesh, "scale", Vector3.One, 0.22f);
+                _popups.Spawn(plot.PlotRoot.GlobalPosition, $"{crop.DisplayName} Ekildi", new Color("#A8E08A"));
+                RefreshHud();
+            }
         }
+        if (_capturePreviewMode) ExecutePlant();
+        else _farmer.WalkTo(plot.PlotRoot.GlobalPosition, performWorkAction: true, workTool: FarmerWorkTool.Seed, onArrive: ExecutePlant);
+    }
+
+    private void SpawnFlyingHarvestOrb(Vector3 fromPos, Color color)
+    {
+        var orb = new MeshInstance3D
+        {
+            Position = fromPos,
+            Mesh = new SphereMesh { Radius = 0.34f, Height = 0.68f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, EmissionEnabled = true, Emission = color, EmissionEnergyMultiplier = 1.1f }
+        };
+        AddChild(orb);
+        var barnTarget = DioramaBuilder.ExpandPos(-9.0f, 1.8f, 2.2f);
+        var midPoint = (fromPos + barnTarget) * 0.5f + new Vector3(0, 6.5f, 0);
+        var tw = CreateTween();
+        tw.TweenProperty(orb, "position", midPoint, 0.35f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(orb, "position", barnTarget, 0.35f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tw.Parallel().TweenProperty(orb, "scale", Vector3.One * 0.25f, 0.35f);
+        tw.TweenCallback(Callable.From(() => orb.QueueFree()));
     }
 
     private void UpdatePlotVisual(PlotVisual plot, WaterIndicatorColor indicator, double delta = 0)
@@ -1333,15 +1420,26 @@ public partial class FarmValleyController : Node3D
         if (plot.IsWaterConnected && indicator == WaterIndicatorColor.Blue && delta > 0)
             plot.SprinklerHead.RotateY((float)delta * 4.2f);
         plot.FurrowGroup.Visible = plot.IsTilled;
+        var isFertilized = plot.Logic.AppliedCompost is not null;
         if (!plot.IsTilled)
         {
             plot.SoilMaterial.AlbedoColor = new Color("#8EA366");
             plot.SoilMaterial.Roughness = 0.96f;
         }
+        else if (isFertilized && plot.Logic.Moisture > 25)
+        {
+            plot.SoilMaterial.AlbedoColor = new Color("#43381E"); // Humus-rich wet fertilized soil
+            plot.SoilMaterial.Roughness = 0.36f;
+        }
+        else if (isFertilized)
+        {
+            plot.SoilMaterial.AlbedoColor = new Color("#7D683F"); // Fertilized dry loam
+            plot.SoilMaterial.Roughness = 0.84f;
+        }
         else if (plot.Logic.Moisture > 25)
         {
             plot.SoilMaterial.AlbedoColor = new Color("#513723"); // Wet darkened damp soil
-            plot.SoilMaterial.Roughness = 0.48f;
+            plot.SoilMaterial.Roughness = 0.38f;
         }
         else
         {
@@ -1369,35 +1467,32 @@ public partial class FarmValleyController : Node3D
         var cropId = plot.Logic.ActiveCrop?.Id;
         var isDry = indicator == WaterIndicatorColor.Red && plot.Logic.Moisture <= 10;
         var isSelected = _selectedPlotIndex >= 0 && _selectedPlotIndex < _plots.Count && ReferenceEquals(_plots[_selectedPlotIndex], plot);
-        var hover = isSelected ? 1.55f : 1.38f + Mathf.Sin((float)_ambientTime * 3.0f) * 0.05f;
+        var hover = isSelected ? 1.48f : 1.30f + Mathf.Sin((float)_ambientTime * 3.0f) * 0.05f;
         plot.ReadyBadge.Position = new Vector3(0, hover, 0);
-        plot.ReadyBadge.Visible = true;
 
         if (plot.Logic.IsReadyToHarvest)
         {
+            plot.ReadyBadge.Visible = true;
             plot.ReadyBadge.Text = "★ Hasat";
             plot.ReadyBadge.Modulate = new Color("#FFE07A");
+            var pulse = 1.0f + Mathf.Sin((float)_ambientTime * 5.0f) * 0.045f;
+            plot.PlantGroup.Scale = Vector3.One * pulse;
         }
-        else if (!plot.IsTilled)
+        else if (plot.Logic.ActiveCrop is not null && plot.Logic.Moisture < 35)
         {
-            plot.ReadyBadge.Text = "⛏ Sür";
-            plot.ReadyBadge.Modulate = new Color("#F2D29B");
-        }
-        else if (plot.Logic.ActiveCrop is null)
-        {
-            plot.ReadyBadge.Text = "🌱 Ek";
-            plot.ReadyBadge.Modulate = new Color("#A8F08A");
-        }
-        else if (plot.Logic.Moisture < 35)
-        {
+            plot.ReadyBadge.Visible = true;
             plot.ReadyBadge.Text = "💧 Sula";
             plot.ReadyBadge.Modulate = new Color("#7EE8FA");
         }
+        else if (isSelected)
+        {
+            plot.ReadyBadge.Visible = true;
+            plot.ReadyBadge.Text = !plot.IsTilled ? "⛏ Sür" : plot.Logic.ActiveCrop is null ? "🌱 Ek" : $"⏳ {(int)Math.Clamp((plot.Logic.GrowthElapsedSeconds / Math.Max(0.01, plot.Logic.EffectiveGrowthDurationSeconds)) * 100, 0, 99)}%";
+            plot.ReadyBadge.Modulate = new Color("#FFF0B8");
+        }
         else
         {
-            var pct = (int)Math.Clamp((plot.Logic.GrowthElapsedSeconds / Math.Max(0.01, plot.Logic.EffectiveGrowthDurationSeconds)) * 100, 0, 99);
-            plot.ReadyBadge.Text = $"⏳ %{pct}";
-            plot.ReadyBadge.Modulate = new Color("#E7EFE3");
+            plot.ReadyBadge.Visible = false;
         }
 
         if (stage != plot.LastRenderedStage || cropId != plot.LastRenderedCropId || isDry != plot.LastRenderedDry)
@@ -1406,6 +1501,13 @@ public partial class FarmValleyController : Node3D
             plot.LastRenderedCropId = cropId;
             plot.LastRenderedDry = isDry;
             CropMeshFactory.RebuildPlantGroup(plot.PlantGroup, cropId ?? "wheat", stage, isDry);
+            if (stage != CropStage.Empty)
+            {
+                plot.PlantGroup.Scale = Vector3.One * 0.35f;
+                var tw = CreateTween();
+                tw.TweenProperty(plot.PlantGroup, "scale", Vector3.One * 1.08f, 0.22f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tw.TweenProperty(plot.PlantGroup, "scale", Vector3.One, 0.14f);
+            }
         }
     }
 

@@ -6,19 +6,25 @@ namespace FarmVilla.GameClient;
 public enum FarmerWorkTool
 {
     Hoe,
-    WateringCan
+    WateringCan,
+    Seed,
+    Harvest
 }
 
 /// <summary>
-/// 3D stylized Farmer avatar with harvest backpack & straw hat that walks to plots/buildings and animates actions.
+/// 3D stylized Farmer avatar (1.75m human scale) with NavigationAgent3D pathfinding,
+/// edge-stop alignment, and tool action animations.
 /// </summary>
 public partial class FarmerCharacter : Node3D
 {
     private Node3D _visualRoot = null!;
+    private NavigationAgent3D _navAgent = null!;
     private Node3D? _toolProp;
     private Node3D? _wateringCanProp;
     private FarmerWorkTool _activeWorkTool = FarmerWorkTool.Hoe;
     private Vector3 _targetPos;
+    private Vector3 _faceTargetPos;
+    private Action? _onArrive;
     private bool _hasTarget;
     private double _actionTimer;
     private double _idleTime;
@@ -40,9 +46,19 @@ public partial class FarmerCharacter : Node3D
             Name = "FarmerCharacter",
             Position = new Vector3(0.35f * 2.4f, 0.02f, 1.95f * 2.4f),
             RotationDegrees = new Vector3(0, 40f, 0),
-            Scale = Vector3.One * 2.0f
+            Scale = Vector3.One * 1.32f // 1.75m real-world human scale
         };
         farmer._targetPos = farmer.Position;
+        farmer._faceTargetPos = farmer.Position + Vector3.Forward;
+
+        farmer._navAgent = new NavigationAgent3D
+        {
+            Name = "FarmerNavAgent",
+            PathDesiredDistance = 0.35f,
+            TargetDesiredDistance = 0.25f,
+            Radius = 0.45f
+        };
+        farmer.AddChild(farmer._navAgent);
         farmer.BuildVisuals();
         parent.AddChild(farmer);
         return farmer;
@@ -195,62 +211,90 @@ public partial class FarmerCharacter : Node3D
         _visualRoot.AddChild(_wateringCanProp);
     }
 
-    public void WalkTo(Vector3 worldPos, bool performWorkAction = true, FarmerWorkTool workTool = FarmerWorkTool.Hoe)
+    public void WalkTo(Vector3 worldPos, bool performWorkAction = true, FarmerWorkTool workTool = FarmerWorkTool.Hoe, Action? onArrive = null)
     {
-        // Stand cleanly at edge of target tile so farmer doesn't stand inside crop center
+        // Stand cleanly at nearest edge of target tile so farmer doesn't stand inside crop/building center
         var offset = (Position - worldPos);
         offset.Y = 0;
         var standSpot = offset.Length() > 0.4f
-            ? worldPos + offset.Normalized() * 1.9f
+            ? worldPos + offset.Normalized() * 1.95f
             : worldPos + new Vector3(1.5f, 0, 1.5f);
         standSpot.Y = worldPos.Y;
 
         _targetPos = standSpot;
+        _faceTargetPos = worldPos;
+        _onArrive = onArrive;
         _hasTarget = true;
         _activeWorkTool = workTool;
         _actionTimer = performWorkAction ? 0.95 : 0.0;
         _patrolCooldown = 9.0;
+        if (IsInsideTree())
+            _navAgent.TargetPosition = standSpot;
     }
 
     public void UpdateAnimation(float dt)
     {
         _idleTime += dt;
 
-        if (!_hasTarget)
+        if (!_hasTarget && _actionTimer <= 0)
         {
             _patrolCooldown -= dt;
             if (_patrolCooldown <= 0)
             {
                 _patrolIndex = (_patrolIndex + 1) % CozyWaypoints.Length;
                 _targetPos = CozyWaypoints[_patrolIndex];
+                _faceTargetPos = _targetPos + Vector3.Forward;
+                _onArrive = null;
                 _hasTarget = true;
                 _actionTimer = 0.0;
                 _patrolCooldown = 7.5;
+                if (IsInsideTree())
+                    _navAgent.TargetPosition = _targetPos;
             }
         }
 
         if (_hasTarget)
         {
+            var steerTarget = _targetPos;
+            if (IsInsideTree() && NavigationServer3D.MapGetIterationId(_navAgent.GetNavigationMap()) > 0 && !_navAgent.IsNavigationFinished())
+            {
+                var nextNav = _navAgent.GetNextPathPosition();
+                if ((nextNav - Position).Length() > 0.05f)
+                    steerTarget = nextNav;
+            }
+
             var delta = _targetPos - Position;
             var horiz = new Vector3(delta.X, 0, delta.Z);
             var dist = horiz.Length();
-            if (dist <= 0.09f)
+            if (dist <= 0.16f)
             {
                 Position = new Vector3(_targetPos.X, _targetPos.Y, _targetPos.Z);
                 _hasTarget = false;
                 _visualRoot.Position = Vector3.Zero;
                 _visualRoot.RotationDegrees = Vector3.Zero;
+
+                // Turn smoothly toward target center before performing action
+                var lookDir = _faceTargetPos - Position;
+                lookDir.Y = 0;
+                if (lookDir.Length() > 0.05f)
+                    Rotation = new Vector3(0, Mathf.Atan2(lookDir.X, lookDir.Z), 0);
+
+                var cb = _onArrive;
+                _onArrive = null;
+                cb?.Invoke();
             }
             else
             {
-                var step = Math.Min(dist, 9.5f * dt);
-                var dir = horiz / dist;
+                var stepDir = steerTarget - Position;
+                stepDir.Y = 0;
+                var dir = stepDir.Length() > 0.05f ? stepDir.Normalized() : horiz / dist;
+                var step = Math.Min(dist, 9.8f * dt);
                 var nextPos = Position + dir * step;
                 nextPos.Y = Mathf.Lerp(Position.Y, _targetPos.Y, Math.Clamp(dt * 8f, 0f, 1f));
                 Position = nextPos;
 
                 var desiredYaw = Mathf.Atan2(dir.X, dir.Z);
-                Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, desiredYaw, Math.Clamp(dt * 10f, 0f, 1f)), 0);
+                Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, desiredYaw, Math.Clamp(dt * 11f, 0f, 1f)), 0);
 
                 // Crisp jaunty stride bob & slight roll
                 var stride = (float)Math.Sin(_idleTime * 13.0);
@@ -263,10 +307,19 @@ public partial class FarmerCharacter : Node3D
             _actionTimer -= dt;
             if (_toolProp is not null) _toolProp.Visible = _activeWorkTool == FarmerWorkTool.Hoe;
             if (_wateringCanProp is not null) _wateringCanProp.Visible = _activeWorkTool == FarmerWorkTool.WateringCan;
+            var lookDir = _faceTargetPos - Position;
+            lookDir.Y = 0;
+            if (lookDir.Length() > 0.05f)
+                Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(lookDir.X, lookDir.Z), Math.Clamp(dt * 12f, 0f, 1f)), 0);
+
             var bend = (float)Math.Sin(_idleTime * 14.0);
-            _visualRoot.RotationDegrees = _activeWorkTool == FarmerWorkTool.WateringCan
-                ? new Vector3(18f + bend * 6f, 0, 0)
-                : new Vector3(14f + bend * 10f, 0, 0);
+            _visualRoot.RotationDegrees = _activeWorkTool switch
+            {
+                FarmerWorkTool.WateringCan => new Vector3(18f + bend * 6f, 0, 0),
+                FarmerWorkTool.Seed => new Vector3(10f + bend * 8f, bend * 10f, 0),
+                FarmerWorkTool.Harvest => new Vector3(16f + bend * 9f, 0, 0),
+                _ => new Vector3(14f + bend * 10f, 0, 0)
+            };
             _visualRoot.Position = new Vector3(0, Math.Abs(bend) * 0.06f, 0);
         }
         else

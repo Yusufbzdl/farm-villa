@@ -24,9 +24,9 @@ public static class CropMeshFactory
     // 4 plant slots per raised bed (2x2 or 3-row)
     private static readonly Vector3[] RowOffsets =
     {
-        new(-0.52f, 0, -0.50f), new(0.0f, 0, -0.50f), new(0.52f, 0, -0.50f),
-        new(-0.52f, 0,  0.00f), new(0.0f, 0,  0.00f), new(0.52f, 0,  0.00f),
-        new(-0.52f, 0,  0.50f), new(0.0f, 0,  0.50f), new(0.52f, 0,  0.50f)
+        new(-0.42f, 0, -0.42f), new(0.0f, 0, -0.42f), new(0.42f, 0, -0.42f),
+        new(-0.42f, 0,  0.00f), new(0.0f, 0,  0.00f), new(0.42f, 0,  0.00f),
+        new(-0.42f, 0,  0.42f), new(0.0f, 0,  0.42f), new(0.42f, 0,  0.42f)
     };
 
     public static void RebuildPlantGroup(Node3D group, string cropId, CropStage stage, bool isDry)
@@ -98,6 +98,9 @@ public static class CropMeshFactory
                 BuildWheat(group, leafColor, mature);
                 break;
         }
+
+        if (stage is CropStage.Growing or CropStage.ReadyToHarvest)
+            GlbHelper.ApplyWindSway(group, 0.042f, leavesOnly: false);
     }
 
     private static void BuildWheatAccent(Node3D group)

@@ -81,4 +81,25 @@ public static class PbrMaterialFactory
             RimTint = 0.6f
         };
     }
+
+    public static ShaderMaterial CreateRiverWaterShader()
+    {
+        var shader = GD.Load<Shader>("res://shaders/river_water.gdshader");
+        return new ShaderMaterial { Shader = shader };
+    }
+
+    public static ShaderMaterial CreateWindSwayMaterial(Texture2D? albedo, Texture2D? normal, Color tint, float swayStrength = 0.08f, float swaySpeed = 1.65f, float alphaScissor = 0.45f)
+    {
+        var shader = GD.Load<Shader>("res://shaders/wind_sway.gdshader");
+        var mat = new ShaderMaterial { Shader = shader };
+        mat.SetShaderParameter("has_albedo_tex", albedo is not null);
+        if (albedo is not null) mat.SetShaderParameter("albedo_tex", albedo);
+        mat.SetShaderParameter("has_normal_tex", normal is not null);
+        if (normal is not null) mat.SetShaderParameter("normal_tex", normal);
+        mat.SetShaderParameter("albedo_tint", tint);
+        mat.SetShaderParameter("alpha_scissor", alphaScissor);
+        mat.SetShaderParameter("sway_strength", swayStrength);
+        mat.SetShaderParameter("sway_speed", swaySpeed);
+        return mat;
+    }
 }

@@ -178,6 +178,7 @@ public partial class ResponsiveHudController : CanvasLayer
         }
 
         _actionBubble.Visible = true;
+        AnimatePanelIn(_actionBubble);
         UpdateSeedRibbonVisibility();
     }
 
@@ -193,7 +194,18 @@ public partial class ResponsiveHudController : CanvasLayer
         _actionBubble.Visible = false;
         _modalOpen = true;
         _modalPanel.Visible = true;
+        AnimatePanelIn(_modalPanel);
         UpdateSeedRibbonVisibility();
+    }
+
+    private void AnimatePanelIn(Control panel)
+    {
+        panel.PivotOffset = panel.Size * 0.5f;
+        panel.Modulate = new Color(1, 1, 1, 0.0f);
+        panel.Scale = new Vector2(0.94f, 0.94f);
+        var tw = CreateTween();
+        tw.Parallel().TweenProperty(panel, "modulate:a", 1.0f, 0.16f);
+        tw.Parallel().TweenProperty(panel, "scale", Vector2.One, 0.18f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
     }
 
     public void CloseModal()
@@ -921,12 +933,13 @@ public partial class ResponsiveHudController : CanvasLayer
             CornerRadiusBottomRight = radius,
             CornerRadiusTopLeft = radius,
             CornerRadiusTopRight = radius,
-            ShadowColor = new Color(0, 0, 0, 0.20f),
-            ShadowSize = 4,
+            ShadowColor = new Color(0.10f, 0.06f, 0.02f, 0.28f),
+            ShadowSize = 8,
+            ShadowOffset = new Vector2(0, 3),
             ContentMarginLeft = padX,
             ContentMarginRight = padX,
-            ContentMarginTop = 5,
-            ContentMarginBottom = 5
+            ContentMarginTop = 6,
+            ContentMarginBottom = 6
         };
         return new PanelContainer().WithStyle(style);
     }

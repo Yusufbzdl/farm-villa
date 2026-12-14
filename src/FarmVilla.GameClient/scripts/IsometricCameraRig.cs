@@ -63,12 +63,13 @@ public partial class IsometricCameraRig : Node3D
             MoveIso(inputDir.Normalized() * PanSpeed * dt);
         }
 
-        // Smooth damped motion & zoom for console/mobile feel
-        var smooth = Math.Clamp(dt * 11.0f, 0f, 1f);
+        // Smooth damped motion, zoom & subtle horizon tilt on close-up
+        var smooth = Math.Clamp(dt * 10.5f, 0f, 1f);
         Position = Position.Lerp(_targetPos, smooth);
         if (Camera is not null && Mathf.Abs(Camera.Size - _targetOrthoSize) > 0.005f)
         {
             Camera.Size = Mathf.Lerp(Camera.Size, _targetOrthoSize, smooth);
+            UpdateCameraTilt();
         }
     }
 
@@ -174,7 +175,21 @@ public partial class IsometricCameraRig : Node3D
         FocusOn(target);
         Position = _targetPos;
         SetOrthoSize(orthoSize);
-        if (Camera is not null) Camera.Size = _targetOrthoSize;
+        if (Camera is not null)
+        {
+            Camera.Size = _targetOrthoSize;
+            UpdateCameraTilt();
+        }
+    }
+
+    private void UpdateCameraTilt()
+    {
+        if (Camera is null) return;
+        var zoomT = Mathf.Clamp((Camera.Size - MinOrthoSize) / Math.Max(1f, MaxOrthoSize - MinOrthoSize), 0f, 1f);
+        var camY = Mathf.Lerp(24.0f, 38.0f, zoomT);
+        var camXZ = Mathf.Lerp(38.0f, 35.0f, zoomT);
+        Camera.Position = new Vector3(camXZ, camY, camXZ);
+        Camera.LookAt(Vector3.Zero, Vector3.Up);
     }
 
     private void SetOrthoSize(float size)

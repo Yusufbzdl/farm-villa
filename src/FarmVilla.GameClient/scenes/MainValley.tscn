@@ -5,10 +5,10 @@
 [ext_resource type="Script" path="res://scripts/ResponsiveHudController.cs" id="3_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_warm"]
-sky_top_color = Color(0.32, 0.68, 0.96, 1)
-sky_horizon_color = Color(0.86, 0.94, 0.99, 1)
-ground_bottom_color = Color(0.26, 0.50, 0.24, 1)
-ground_horizon_color = Color(0.76, 0.88, 0.68, 1)
+sky_top_color = Color(0.36, 0.65, 0.92, 1)
+sky_horizon_color = Color(0.95, 0.87, 0.74, 1)
+ground_bottom_color = Color(0.28, 0.45, 0.24, 1)
+ground_horizon_color = Color(0.84, 0.86, 0.72, 1)
 
 [sub_resource type="Sky" id="Sky_warm"]
 sky_material = SubResource("ProceduralSkyMaterial_warm")
@@ -25,9 +25,15 @@ ssao_enabled = true
 ssao_radius = 1.15
 ssao_intensity = 1.25
 glow_enabled = true
-glow_intensity = 0.22
-glow_bloom = 0.04
-fog_enabled = false
+glow_intensity = 0.28
+glow_bloom = 0.06
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.92, 0.88, 0.76, 1)
+fog_light_energy = 0.65
+fog_density = 0.0022
+fog_depth_begin = 68.0
+fog_depth_end = 195.0
 adjustment_enabled = true
 adjustment_brightness = 1.01
 adjustment_contrast = 1.08
@@ -41,12 +47,12 @@ environment = SubResource("Environment_warm")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.766, -0.454, 0.454, 0, 0.707107, 0.707107, -0.642, -0.542, 0.542, 0, 18, 0)
-light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 1.58
+light_color = Color(1, 0.90, 0.74, 1)
+light_energy = 1.66
 shadow_enabled = true
-shadow_bias = 0.03
-shadow_normal_bias = 1.5
-shadow_blur = 1.6
+shadow_bias = 0.025
+shadow_normal_bias = 1.4
+shadow_blur = 2.0
 
 [node name="IsometricCameraRig" type="Node3D" parent="."]
 script = ExtResource("2_cam")

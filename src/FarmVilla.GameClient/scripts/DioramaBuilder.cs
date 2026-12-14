@@ -33,6 +33,9 @@ public static class DioramaBuilder
         public Node3D? RiverBoatNode { get; set; }
         public Vector3 RiverBoatBasePos { get; set; }
         public Node3D? ChimneySmokeGroup { get; set; }
+        public Node3D? WellBucketWater { get; set; }
+        public Dictionary<string, Node3D> AnimalWastePiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<MeshInstance3D> CompostBinHeaps { get; } = new();
         public Dictionary<string, Node3D> AnimalVisualGroups { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<Node3D>> AnimalExtraMembers { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Vector3> AnimalHomePositions { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -95,7 +98,7 @@ public static class DioramaBuilder
         BuildStoneBakery(parent, ExpandPos(-14.6f, 0.0f, 2.2f));
         RegisterActionSpot(parent, result, "bakery", "Taş Fırın", ExpandPos(-14.6f, 0.0f, 2.2f), 4.6f, 7.6f, "🍞 Fırın", new Color("#FFD27D"));
 
-        BuildStoneWell(parent, ExpandPos(1.8f, 0.0f, 1.8f));
+        result.WellBucketWater = BuildStoneWell(parent, ExpandPos(1.8f, 0.0f, 1.8f));
         RegisterActionSpot(parent, result, "well", "Taş Kuyu", ExpandPos(1.8f, 0.0f, 1.8f), 3.4f, 5.8f, "💧 Kuyu", new Color("#7EE8FA"));
 
         // Region 2: Güneş Terasları (L-shaped Vineyard Cottage)
@@ -104,7 +107,7 @@ public static class DioramaBuilder
         // Region 3 & Distributed Animal Habitats
         BuildRusticCottage(parent, "HerderCottage", ExpandPos(-26.5f, 0.0f, 6.2f), OliveGreen, rotYDeg: 75f, hasSideWing: true);
         BuildAnimalHabitats(parent, result);
-        BuildCompostStation(parent, ExpandPos(-8.5f, 0.0f, 7.2f));
+        BuildCompostStation(parent, ExpandPos(-8.5f, 0.0f, 7.2f), result);
         RegisterActionSpot(parent, result, "compost", "Kompost Alanı", ExpandPos(-8.5f, 0.0f, 7.2f), 4.0f, 3.6f, "♻ Kompost", new Color("#B8E986"));
 
         // Region 4: Değirmen Deresi (Miller Cottage + Canal + Reservoir + Dairy + Loom + Jam + Windmill + WaterMill)
@@ -267,17 +270,101 @@ public static class DioramaBuilder
         }
     }
 
+    public static float RiverCenterX(float rawZ) =>
+        6.8f + Mathf.Sin(rawZ * 0.14f) * 1.15f + Mathf.Cos(rawZ * 0.07f) * 0.45f;
+
     private static void BuildRiverAqueductAndBridge(Node3D parent, DioramaResult result)
     {
-        AddMatBox(parent, "RiverBank", ExpandPos(6.8f, -0.06f, 2.0f), new Vector3(5.0f * Spread, 0.14f * ElevScale, 58.0f * Spread), _stonePbr!);
+        var waterShaderMat = PbrMaterialFactory.CreateRiverWaterShader();
+        var sandBankMat = PbrMaterialFactory.Create("farm_soil", new Color("#B9A584"), 0.35f, 0.94f, 0.8f);
 
-        var waterMat = PbrMaterialFactory.CreateWater(RiverBlue, 0.86f);
-        AddMatBox(parent, "WindingStream", ExpandPos(6.8f, 0.01f, 2.0f), new Vector3(3.6f * Spread, 0.12f * ElevScale, 58.0f * Spread), waterMat);
+        // Organic curved riverbed + shallow-to-deep animated river ribbon
+        var bankSt = new SurfaceTool();
+        bankSt.Begin(Mesh.PrimitiveType.Triangles);
+        var waterSt = new SurfaceTool();
+        waterSt.Begin(Mesh.PrimitiveType.Triangles);
 
-        GlbHelper.Spawn(parent, "res://assets/models/nature/bridge_woodRound.glb", ExpandPos(6.8f, 0.12f, 11.2f), new Vector3(3.6f * ModelScale, 1.4f * ElevScale, 2.2f * ModelScale));
-        GlbHelper.Spawn(parent, "res://assets/models/nature/bridge_woodRound.glb", ExpandPos(6.8f, 0.12f, 18.8f), new Vector3(3.6f * ModelScale, 1.4f * ElevScale, 2.2f * ModelScale));
+        const int segs = 36;
+        const float zStart = -24.0f;
+        const float zEnd = 32.0f;
+        const float bankHalfW = 2.65f * Spread;
+        const float waterHalfW = 1.95f * Spread;
 
-        var boatPos = ExpandPos(6.4f, 0.12f, 7.2f);
+        for (var i = 0; i < segs; i++)
+        {
+            var t0 = i / (float)segs;
+            var t1 = (i + 1) / (float)segs;
+            var z0 = Mathf.Lerp(zStart, zEnd, t0);
+            var z1 = Mathf.Lerp(zStart, zEnd, t1);
+            var x0 = RiverCenterX(z0) * Spread;
+            var x1 = RiverCenterX(z1) * Spread;
+
+            var bL0 = new Vector3(x0 - bankHalfW, -0.02f, z0 * Spread);
+            var bR0 = new Vector3(x0 + bankHalfW, -0.02f, z0 * Spread);
+            var bL1 = new Vector3(x1 - bankHalfW, -0.02f, z1 * Spread);
+            var bR1 = new Vector3(x1 + bankHalfW, -0.02f, z1 * Spread);
+
+            bankSt.SetUV(new Vector2(0, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL0);
+            bankSt.SetUV(new Vector2(1, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR0);
+            bankSt.SetUV(new Vector2(1, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR1);
+            bankSt.SetUV(new Vector2(0, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL0);
+            bankSt.SetUV(new Vector2(1, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR1);
+            bankSt.SetUV(new Vector2(0, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL1);
+
+            var wL0 = new Vector3(x0 - waterHalfW, 0.08f, z0 * Spread);
+            var wR0 = new Vector3(x0 + waterHalfW, 0.08f, z0 * Spread);
+            var wL1 = new Vector3(x1 - waterHalfW, 0.08f, z1 * Spread);
+            var wR1 = new Vector3(x1 + waterHalfW, 0.08f, z1 * Spread);
+
+            waterSt.SetUV(new Vector2(0, t0 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL0);
+            waterSt.SetUV(new Vector2(1, t0 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR0);
+            waterSt.SetUV(new Vector2(1, t1 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR1);
+            waterSt.SetUV(new Vector2(0, t0 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL0);
+            waterSt.SetUV(new Vector2(1, t1 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR1);
+            waterSt.SetUV(new Vector2(0, t1 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL1);
+        }
+
+        parent.AddChild(new MeshInstance3D { Name = "RiverBankBed", Mesh = bankSt.Commit(), MaterialOverride = sandBankMat });
+        parent.AddChild(new MeshInstance3D { Name = "WindingStream", Mesh = waterSt.Commit(), MaterialOverride = waterShaderMat });
+
+        // Shore pebbles, mossy boulders & riverbank reeds along the curved banks
+        var rng = new Random(42);
+        for (var i = 0; i < 18; i++)
+        {
+            var rz = -12.0f + i * 2.4f;
+            var rx = RiverCenterX(rz);
+            var side = (i % 2 == 0) ? -2.65f : 2.65f;
+            // Keep bridges, pier, and main irrigation canal completely clear of riverbank boulders
+            if (Math.Abs(rz - 3.2f) < 2.8f || Math.Abs(rz - 11.2f) < 2.5f || Math.Abs(rz - 18.8f) < 2.5f)
+                continue;
+            if (side < 0 && ((rz >= -0.2f && rz <= 14.2f) || Math.Abs(rz - 7.2f) < 2.2f))
+                side = 2.65f;
+
+            var stonePos = ExpandPos(rx + side + (float)(rng.NextDouble() - 0.5) * 0.25f, 0.04f, rz);
+            if (i % 3 == 0)
+                GlbHelper.Spawn(parent, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", stonePos, Vector3.One * (0.65f + (float)rng.NextDouble() * 0.35f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
+            else
+                GlbHelper.Spawn(parent, "res://assets/models/realistic/namaqualand_stones_01/namaqualand_stones_01.gltf", stonePos, Vector3.One * (0.85f + (float)rng.NextDouble() * 0.35f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
+
+            if (i % 2 == 1)
+            {
+                var reedPos = ExpandPos(rx + side * 0.85f, 0.04f, rz + 0.6f);
+                var reed = GlbHelper.Spawn(parent, "res://assets/models/realistic/fern_02/fern_02.gltf", reedPos, Vector3.One * (0.85f * ModelScale), rotYDeg: (float)rng.Next(0, 360));
+                if (reed is not null) GlbHelper.ApplyWindSway(reed, 0.05f, leavesOnly: false);
+            }
+        }
+
+        // Wooden River Pier / Dock + moored boat aligned to river curve
+        var pierZ = 7.2f;
+        var pierX = RiverCenterX(pierZ) - 1.95f;
+        var pier = new Node3D { Name = "RiverPier", Position = ExpandPos(pierX, 0.02f, pierZ), Scale = Vector3.One * ModelScale };
+        parent.AddChild(pier);
+        AddMatBox(pier, "PierDeck", new Vector3(0.45f, 0.24f, 0), new Vector3(1.5f, 0.1f, 1.15f), _oakPbr!);
+        foreach (var px in new[] { -0.15f, 1.05f })
+            foreach (var pz in new[] { -0.45f, 0.45f })
+                AddMatBox(pier, $"PierPost_{px}_{pz}", new Vector3(px, 0.16f, pz), new Vector3(0.12f, 0.46f, 0.12f), _oakDarkPbr!);
+
+        var boatPos = ExpandPos(RiverCenterX(7.2f) - 0.45f, 0.14f, 7.2f);
         var boat = new Node3D { Name = "RiverBoat", Position = boatPos, RotationDegrees = new Vector3(0, 14, 0), Scale = Vector3.One * ModelScale };
         parent.AddChild(boat);
         AddMatBox(boat, "Hull", Vector3.Zero, new Vector3(0.88f, 0.25f, 1.85f), _oakPbr!);
@@ -285,39 +372,58 @@ public static class DioramaBuilder
         result.RiverBoatNode = boat;
         result.RiverBoatBasePos = boatPos;
 
-        AddMatBox(parent, "WaterfallCascade", ExpandPos(6.8f, 1.4f, -9.8f), new Vector3(2.2f * Spread, 2.7f * ElevScale, 0.4f * ModelScale), waterMat);
-        result.WaterfallFoam = AddBox(parent, "WaterfallFoam", ExpandPos(6.8f, 0.09f, -9.4f), new Vector3(2.6f * Spread, 0.14f, 1.2f * ModelScale), RiverFoam, roughness: 0.4f);
+        GlbHelper.Spawn(parent, "res://assets/models/nature/bridge_woodRound.glb", ExpandPos(RiverCenterX(11.2f), 0.14f, 11.2f), new Vector3(4.0f * ModelScale, 1.4f * ElevScale, 2.2f * ModelScale));
+        GlbHelper.Spawn(parent, "res://assets/models/nature/bridge_woodRound.glb", ExpandPos(RiverCenterX(18.8f), 0.14f, 18.8f), new Vector3(4.0f * ModelScale, 1.4f * ElevScale, 2.2f * ModelScale));
 
-        var ripples = new Node3D { Name = "StreamRipples" };
-        parent.AddChild(ripples);
-        for (var r = 0; r < 10; r++)
+        var wfX = RiverCenterX(-9.8f);
+        AddMatBox(parent, "WaterfallCascade", ExpandPos(wfX, 1.4f, -9.8f), new Vector3(2.2f * Spread, 2.7f * ElevScale, 0.4f * ModelScale), waterShaderMat);
+        result.WaterfallFoam = AddBox(parent, "WaterfallFoam", ExpandPos(wfX, 0.12f, -9.4f), new Vector3(2.6f * Spread, 0.14f, 1.2f * ModelScale), RiverFoam, roughness: 0.4f);
+
+        // Waterfall mist & foam GPUParticles3D
+        var wfMist = new GpuParticles3D
         {
-            var rz = -7.5f + r * 3.8f;
-            AddBox(ripples, $"Ripple_{r}", ExpandPos(6.8f + (r % 2 == 0 ? -0.45f : 0.45f), 0.075f, rz), new Vector3(0.32f * ModelScale, 0.03f, 1.15f * ModelScale), RiverFoam, roughness: 0.35f);
-        }
-        result.StreamRipples = ripples;
+            Name = "WaterfallMist",
+            Position = ExpandPos(wfX, 0.35f, -9.2f),
+            Amount = 24,
+            Lifetime = 1.4f,
+            ProcessMaterial = new ParticleProcessMaterial
+            {
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+                EmissionBoxExtents = new Vector3(2.4f, 0.2f, 0.6f),
+                Direction = new Vector3(0, 1, 0.35f),
+                Spread = 38f,
+                InitialVelocityMin = 0.8f,
+                InitialVelocityMax = 1.8f,
+                Gravity = new Vector3(0, -1.2f, 0),
+                ScaleMin = 0.25f,
+                ScaleMax = 0.55f,
+                Color = new Color(0.92f, 0.98f, 1.0f, 0.55f)
+            },
+            DrawPass1 = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 8, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.99f, 1.0f, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha } }
+        };
+        parent.AddChild(wfMist);
 
         // Arched Stone Aqueduct crossing behind waterfall
-        var aq = new Node3D { Name = "Aqueduct", Position = ExpandPos(6.8f, 0, -10.6f), Scale = new Vector3(Spread, ElevScale, ModelScale) };
+        var aq = new Node3D { Name = "Aqueduct", Position = ExpandPos(RiverCenterX(-10.6f), 0, -10.6f), Scale = new Vector3(Spread, ElevScale, ModelScale) };
         parent.AddChild(aq);
         AddMatBox(aq, "AqueductDeck", new Vector3(0, 2.4f, 0), new Vector3(8.8f, 0.35f, 1.0f), _stonePbr!);
-        AddMatBox(aq, "AqueductChannel", new Vector3(0, 2.6f, 0), new Vector3(8.8f, 0.12f, 0.55f), waterMat);
+        AddMatBox(aq, "AqueductChannel", new Vector3(0, 2.6f, 0), new Vector3(8.8f, 0.12f, 0.55f), waterShaderMat);
         foreach (var px in new[] { -3.4f, 0f, 3.4f })
             AddMatBox(aq, $"AqueductPier_{px}", new Vector3(px, 1.2f, 0), new Vector3(0.88f, 2.4f, 0.95f), _stonePbr!);
 
         // Central Arched Oak Plank Bridge
-        var bridge = new Node3D { Name = "CentralBridge", Position = ExpandPos(6.8f, 0, 3.2f), Scale = new Vector3(Spread, ElevScale, ModelScale) };
+        var bridge = new Node3D { Name = "CentralBridge", Position = ExpandPos(RiverCenterX(3.2f), 0, 3.2f), Scale = new Vector3(Spread, ElevScale, ModelScale) };
         parent.AddChild(bridge);
         for (var i = -2; i <= 2; i++)
         {
-            var archY = 0.32f + (1.0f - (i * i) / 6.0f) * 0.25f;
+            var archY = 0.34f + (1.0f - (i * i) / 6.0f) * 0.28f;
             AddMatBox(bridge, $"BridgePlank_{i}", new Vector3(i * 0.85f, archY, 0), new Vector3(0.82f, 0.16f, 2.45f), _oakPbr!);
         }
         foreach (var sideZ in new[] { -1.1f, 1.1f })
         {
-            AddMatBox(bridge, $"BridgeRail_{sideZ:0.0}", new Vector3(0, 0.85f, sideZ), new Vector3(4.4f, 0.1f, 0.12f), _oakDarkPbr!);
+            AddMatBox(bridge, $"BridgeRail_{sideZ:0.0}", new Vector3(0, 0.88f, sideZ), new Vector3(4.4f, 0.1f, 0.12f), _oakDarkPbr!);
             foreach (var postX in new[] { -2.0f, 0f, 2.0f })
-                AddMatBox(bridge, $"BridgePost_{postX:0.0}_{sideZ:0.0}", new Vector3(postX, 0.55f, sideZ), new Vector3(0.16f, 0.7f, 0.16f), _oakDarkPbr!);
+                AddMatBox(bridge, $"BridgePost_{postX:0.0}_{sideZ:0.0}", new Vector3(postX, 0.58f, sideZ), new Vector3(0.16f, 0.7f, 0.16f), _oakDarkPbr!);
         }
     }
 
@@ -437,8 +543,8 @@ public static class DioramaBuilder
         AddMatBox(cot, "RoofR", new Vector3(0, 2.08f, 0.74f), new Vector3(3.75f, 0.16f, 1.85f), rMat, rotX: -28f);
         AddMatBox(cot, "Ridge", new Vector3(0, 2.52f, 0), new Vector3(3.8f, 0.16f, 0.22f), _oakDarkPbr!);
 
-        // Framed Door, Glowing Windows, Shutters & Flower Planter Boxes
-        AddMatBox(cot, "Door", new Vector3(0, 0.8f, 1.29f), new Vector3(0.68f, 1.12f, 0.1f), _oakDarkPbr!);
+        // 2.4m scale door (1.20f local * 2.0 ModelScale = 2.40m)
+        AddMatBox(cot, "Door", new Vector3(0, 0.88f, 1.29f), new Vector3(0.68f, 1.20f, 0.1f), _oakDarkPbr!);
         foreach (var wx in new[] { -0.96f, 0.96f })
         {
             AddEmissiveBox(cot, $"Win_{wx}", new Vector3(wx, 1.18f, 1.29f), new Vector3(0.46f, 0.46f, 0.08f), WindowGlow);
@@ -615,7 +721,7 @@ public static class DioramaBuilder
         GlbHelper.Spawn(market, "res://assets/models/crops/cheese.glb", new Vector3(0.75f, 1.08f, -0.7f), new Vector3(0.9f, 0.9f, 0.9f));
     }
 
-    private static void BuildStoneWell(Node3D parent, Vector3 origin)
+    private static Node3D BuildStoneWell(Node3D parent, Vector3 origin)
     {
         var well = new Node3D { Name = "StoneWell", Position = origin, Scale = Vector3.One * ModelScale };
         parent.AddChild(well);
@@ -626,7 +732,16 @@ public static class DioramaBuilder
         AddMatBox(well, "PostR", new Vector3(0.65f, 1.35f, 0), new Vector3(0.14f, 1.6f, 0.14f), _oakDarkPbr!);
         AddMatBox(well, "WellRoofL", new Vector3(-0.45f, 2.25f, 0), new Vector3(1.1f, 0.14f, 1.5f), _roofPbr!, rotZ: 30f);
         AddMatBox(well, "WellRoofR", new Vector3(0.45f, 2.25f, 0), new Vector3(1.1f, 0.14f, 1.5f), _roofDarkPbr!, rotZ: -30f);
-        GlbHelper.Spawn(well, "res://assets/models/realistic/wooden_bucket_01/wooden_bucket_01.gltf", new Vector3(1.05f, 0.0f, 0.35f), Vector3.One * 0.9f);
+        var bucket = GlbHelper.Spawn(well, "res://assets/models/realistic/wooden_bucket_01/wooden_bucket_01.gltf", new Vector3(1.05f, 0.0f, 0.35f), Vector3.One * 0.9f);
+        var bWater = new MeshInstance3D
+        {
+            Name = "BucketWaterFill",
+            Position = new Vector3(1.05f, 0.26f, 0.35f),
+            Mesh = new CylinderMesh { TopRadius = 0.15f, BottomRadius = 0.13f, Height = 0.04f, RadialSegments = 14 },
+            MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.95f)
+        };
+        well.AddChild(bWater);
+        return bWater;
     }
 
     private static Node3D BuildWindmill(Node3D parent, Vector3 origin)
@@ -677,22 +792,23 @@ public static class DioramaBuilder
 
     private static void BuildPaddockFence(Node3D root, float halfW, float halfD, bool openEastGate = false)
     {
+        // 1.1m real-world fence height (0.55f local * 2.0 ModelScale = 1.1m)
         for (var x = -halfW; x <= halfW + 0.05f; x += Math.Max(1.0f, halfW * 0.5f))
         {
-            AddMatBox(root, $"PostN_{x:0.0}", new Vector3(x, 0.34f, -halfD), new Vector3(0.11f, 0.68f, 0.11f), _oakPbr!);
-            AddMatBox(root, $"PostS_{x:0.0}", new Vector3(x, 0.34f, halfD), new Vector3(0.11f, 0.68f, 0.11f), _oakPbr!);
+            AddMatBox(root, $"PostN_{x:0.0}", new Vector3(x, 0.28f, -halfD), new Vector3(0.10f, 0.56f, 0.10f), _oakPbr!);
+            AddMatBox(root, $"PostS_{x:0.0}", new Vector3(x, 0.28f, halfD), new Vector3(0.10f, 0.56f, 0.10f), _oakPbr!);
         }
         for (var z = -halfD; z <= halfD + 0.05f; z += Math.Max(1.0f, halfD * 0.5f))
         {
-            AddMatBox(root, $"PostW_{z:0.0}", new Vector3(-halfW, 0.34f, z), new Vector3(0.11f, 0.68f, 0.11f), _oakPbr!);
+            AddMatBox(root, $"PostW_{z:0.0}", new Vector3(-halfW, 0.28f, z), new Vector3(0.10f, 0.56f, 0.10f), _oakPbr!);
             if (!openEastGate || Math.Abs(z) > 0.4f)
-                AddMatBox(root, $"PostE_{z:0.0}", new Vector3(halfW, 0.34f, z), new Vector3(0.11f, 0.68f, 0.11f), _oakPbr!);
+                AddMatBox(root, $"PostE_{z:0.0}", new Vector3(halfW, 0.28f, z), new Vector3(0.10f, 0.56f, 0.10f), _oakPbr!);
         }
-        AddMatBox(root, "RailN", new Vector3(0, 0.48f, -halfD), new Vector3(halfW * 2f, 0.08f, 0.07f), _oakPbr!);
-        AddMatBox(root, "RailS", new Vector3(0, 0.48f, halfD), new Vector3(halfW * 2f, 0.08f, 0.07f), _oakPbr!);
-        AddMatBox(root, "RailW", new Vector3(-halfW, 0.48f, 0), new Vector3(0.07f, 0.08f, halfD * 2f), _oakPbr!);
+        AddMatBox(root, "RailN", new Vector3(0, 0.42f, -halfD), new Vector3(halfW * 2f, 0.07f, 0.06f), _oakPbr!);
+        AddMatBox(root, "RailS", new Vector3(0, 0.42f, halfD), new Vector3(halfW * 2f, 0.07f, 0.06f), _oakPbr!);
+        AddMatBox(root, "RailW", new Vector3(-halfW, 0.42f, 0), new Vector3(0.06f, 0.07f, halfD * 2f), _oakPbr!);
         if (!openEastGate)
-            AddMatBox(root, "RailE", new Vector3(halfW, 0.48f, 0), new Vector3(0.07f, 0.08f, halfD * 2f), _oakPbr!);
+            AddMatBox(root, "RailE", new Vector3(halfW, 0.42f, 0), new Vector3(0.06f, 0.07f, halfD * 2f), _oakPbr!);
     }
 
     private static Node3D BuildDetailedSheep(Node3D parent, Vector3 pos, float rotYDeg, float scale = 1.0f)
@@ -738,6 +854,9 @@ public static class DioramaBuilder
         result.AnimalExtraMembers["chicken"] = chickList;
         result.AnimalVisualGroups["chicken"] = chicks;
         result.AnimalHomePositions["chicken"] = coopPos;
+        var chWaste = AddBox(coopRoot, "ChickenWastePile", new Vector3(-0.75f, 0.07f, 0.78f), new Vector3(0.45f, 0.14f, 0.40f), new Color("#755836"));
+        chWaste.Visible = false;
+        result.AnimalWastePiles["chicken"] = chWaste;
         RegisterActionSpot(parent, result, "coop", "Tavuk Kümesi", coopPos, 4.2f, 4.4f, "🥚 Tavuk", new Color("#FFD27D"));
 
         // 2. Cow Meadow & Barn — Spacious Çınar Avlusu (2 base + 2 purchasable extra)
@@ -767,6 +886,9 @@ public static class DioramaBuilder
         result.AnimalExtraMembers["cow"] = cowList;
         result.AnimalVisualGroups["cow"] = cows;
         result.AnimalHomePositions["cow"] = cowPos;
+        var cwWaste = AddBox(cowRoot, "CowWastePile", new Vector3(-1.15f, 0.10f, 1.15f), new Vector3(0.68f, 0.20f, 0.58f), new Color("#65492B"));
+        cwWaste.Visible = false;
+        result.AnimalWastePiles["cow"] = cwWaste;
         RegisterActionSpot(parent, result, "cow_barn", "İnek Ahırı", cowPos, 5.2f, 5.2f, "🥛 İnek", new Color("#FFF0B8"));
 
         // 3. Sheep Meadow Paddock — Detailed Sheep Herd (2 base + 2 extra)
@@ -787,6 +909,9 @@ public static class DioramaBuilder
         result.AnimalExtraMembers["sheep"] = new List<Node3D> { shEx1, shEx2 };
         result.AnimalVisualGroups["sheep"] = sheep;
         result.AnimalHomePositions["sheep"] = sheepPos;
+        var shWaste = AddBox(sheepRoot, "SheepWastePile", new Vector3(-1.10f, 0.09f, 0.95f), new Vector3(0.55f, 0.16f, 0.48f), new Color("#6F5232"));
+        shWaste.Visible = false;
+        result.AnimalWastePiles["sheep"] = shWaste;
         RegisterActionSpot(parent, result, "sheep_pen", "Koyun Ağılı", sheepPos, 4.6f, 4.4f, "🐑 Koyun", new Color("#DCD2C0"));
 
         // 4. Pig Organic Yard (2 base + 2 extra)
@@ -808,6 +933,9 @@ public static class DioramaBuilder
         result.AnimalExtraMembers["pig"] = pigList;
         result.AnimalVisualGroups["pig"] = pigs;
         result.AnimalHomePositions["pig"] = pigPos;
+        var pgWaste = AddBox(pigRoot, "PigWastePile", new Vector3(-1.05f, 0.09f, 0.85f), new Vector3(0.62f, 0.18f, 0.52f), new Color("#5E4327"));
+        pgWaste.Visible = false;
+        result.AnimalWastePiles["pig"] = pgWaste;
         RegisterActionSpot(parent, result, "pig_pen", "Domuz Padoku", pigPos, 4.2f, 4.0f, "🐷 Domuz", new Color("#DCD2C0"));
 
         // 5. Apiary & Orchard Hives — Güneş Terasları (4 Hives + 4 bees)
@@ -833,10 +961,30 @@ public static class DioramaBuilder
         result.AnimalExtraMembers["bee"] = beeList;
         result.AnimalVisualGroups["bee"] = bees;
         result.AnimalHomePositions["bee"] = beePos;
+        bees.AddChild(new GpuParticles3D
+        {
+            Name = "BeeSwarmParticles",
+            Position = new Vector3(0, 1.05f, 0.1f),
+            Amount = 16,
+            Lifetime = 1.8f,
+            ProcessMaterial = new ParticleProcessMaterial
+            {
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
+                EmissionSphereRadius = 1.25f,
+                Direction = new Vector3(0, 0.3f, 0),
+                Spread = 180f,
+                InitialVelocityMin = 0.35f,
+                InitialVelocityMax = 0.85f,
+                Gravity = Vector3.Zero,
+                ScaleMin = 0.6f,
+                ScaleMax = 1.1f
+            },
+            DrawPass1 = new SphereMesh { Radius = 0.032f, Height = 0.055f, RadialSegments = 6, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color("#FFD242"), EmissionEnabled = true, Emission = new Color("#FFBA18"), EmissionEnergyMultiplier = 0.8f } }
+        });
         RegisterActionSpot(parent, result, "apiary", "Arılık (Kovanlar)", beePos, 4.0f, 4.2f, "🍯 Arı", new Color("#DCD2C0"));
     }
 
-    private static void BuildCompostStation(Node3D parent, Vector3 origin)
+    private static void BuildCompostStation(Node3D parent, Vector3 origin, DioramaResult result)
     {
         var comp = new Node3D { Name = "CompostStation", Position = origin, Scale = Vector3.One * ModelScale };
         parent.AddChild(comp);
@@ -848,7 +996,8 @@ public static class DioramaBuilder
             AddMatBox(comp, $"BinSideL_{i}", new Vector3(bx - 0.4f, 0.38f, 0), new Vector3(0.08f, 0.65f, 1.15f), _oakPbr!);
             AddMatBox(comp, $"BinSideR_{i}", new Vector3(bx + 0.4f, 0.38f, 0), new Vector3(0.08f, 0.65f, 1.15f), _oakPbr!);
             var heapColor = i switch { 0 => new Color("#6D8D3B"), 1 => new Color("#503A24"), _ => new Color("#C89634") };
-            AddBox(comp, $"Heap_{i}", new Vector3(bx, 0.32f, 0.04f), new Vector3(0.72f, 0.42f, 0.92f), heapColor);
+            var heap = AddBox(comp, $"Heap_{i}", new Vector3(bx, 0.32f, 0.04f), new Vector3(0.72f, 0.42f, 0.92f), heapColor);
+            result.CompostBinHeaps.Add(heap);
         }
         GlbHelper.Spawn(comp, "res://assets/models/realistic/wooden_barrels_01/wooden_barrels_01.gltf", new Vector3(1.85f, 0.08f, 0.25f), Vector3.One * 0.72f);
     }
@@ -875,27 +1024,25 @@ public static class DioramaBuilder
             new Vector3(-18.5f, 1.4f, -24.5f)
         };
 
+        string[] treeModels =
+        {
+            "res://assets/models/realistic/tree_small_02/tree_small_02.gltf",
+            "res://assets/models/nature/tree_pineTallA_detailed.glb",
+            "res://assets/models/nature/tree_oak.glb",
+            "res://assets/models/nature/tree_detailed.glb"
+        };
+        var treeRng = new Random(108);
         for (var i = 0; i < treePositions.Length; i++)
         {
-            var tree = new Node3D { Name = $"Tree_{i}", Position = ExpandPos(treePositions[i]), Scale = Vector3.One * ModelScale };
-            parent.AddChild(tree);
-            if (i % 3 == 1)
-            {
-                // Tall Mediterranean Cypress / Pine tree silhouette variety
-                tree.AddChild(new MeshInstance3D { Position = new Vector3(0, 0.8f, 0), Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.26f, Height = 1.6f, RadialSegments = 14 }, MaterialOverride = _barkPbr });
-                tree.AddChild(new MeshInstance3D { Position = new Vector3(0, 2.25f, 0), Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.85f, Height = 2.1f, RadialSegments = 18 }, MaterialOverride = new StandardMaterial3D { AlbedoColor = ForestGreen, Roughness = 0.85f } });
-                tree.AddChild(new MeshInstance3D { Position = new Vector3(0, 3.45f, 0), Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.62f, Height = 1.6f, RadialSegments = 18 }, MaterialOverride = new StandardMaterial3D { AlbedoColor = OliveGreen, Roughness = 0.85f } });
-            }
-            else
-            {
-                tree.AddChild(new MeshInstance3D { Position = new Vector3(0, 1.0f, 0), Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.34f, Height = 2.0f, RadialSegments = 16 }, MaterialOverride = _barkPbr });
-                var crownColorA = (i % 3 == 0) ? OliveGreen : ForestGreen;
-                var crownColorB = (i % 2 == 0) ? MeadowGreen : OliveGreen;
-                AddSphere(tree, "CrownA", new Vector3(0, 2.55f, 0), 1.32f, crownColorA, 22, 14);
-                AddSphere(tree, "CrownB", new Vector3(0.65f, 2.25f, 0.45f), 0.95f, crownColorB, 20, 12);
-                AddSphere(tree, "CrownC", new Vector3(-0.55f, 2.28f, -0.4f), 0.90f, ForestGreen, 20, 12);
-            }
+            var modelPath = treeModels[i % treeModels.Length];
+            var varScale = 0.85f + (float)treeRng.NextDouble() * 0.30f; // 85% - 115% scale variation
+            var baseScale = modelPath.Contains("tree_small_02") ? 1.05f : 2.35f;
+            var tree = GlbHelper.Spawn(parent, modelPath, ExpandPos(treePositions[i]), Vector3.One * (ModelScale * baseScale * varScale), rotYDeg: (float)treeRng.Next(0, 360), name: $"Tree_{i}");
+            if (tree is not null)
+                GlbHelper.ApplyWindSway(tree, 0.055f, leavesOnly: !modelPath.Contains("/nature/"));
         }
+
+        GlbHelper.Spawn(parent, "res://assets/models/realistic/tool_cart/tool_cart.gltf", ExpandPos(-11.8f, 0.0f, 3.6f), Vector3.One * (1.25f * ModelScale), rotYDeg: 35f);
 
         // Extra courtyard benches, flower beds, and lanterns cleanly clear of plots and barns
         foreach (var bp in new[] { new Vector3(-5.8f, 0, 2.2f), new Vector3(11.4f, 0.76f, 6.4f), new Vector3(10.6f, 0, 5.2f) })
@@ -1037,10 +1184,8 @@ public static class DioramaBuilder
                 GlbHelper.Spawn(parent, "res://assets/models/realistic/painted_wooden_bench/painted_wooden_bench.gltf", pos, Vector3.One * (0.85f * ModelScale));
                 break;
             case "tree":
-                var tree = new Node3D { Position = pos, Scale = Vector3.One * ModelScale };
-                parent.AddChild(tree);
-                AddCylinder(tree, $"DecoTrunk_{pos.X:0.0}", new Vector3(0, 0.9f, 0), 0.22f, 1.8f, TimberDark);
-                AddSphere(tree, $"DecoTree_{pos.X:0.0}", new Vector3(0, 2.2f, 0), 1.1f, ForestGreen, 18, 12);
+                var placedTree = GlbHelper.Spawn(parent, "res://assets/models/realistic/tree_small_02/tree_small_02.gltf", pos, Vector3.One * (0.95f * ModelScale), rotYDeg: (pos.X * 47f) % 360f);
+                if (placedTree is not null) GlbHelper.ApplyWindSway(placedTree, 0.055f);
                 break;
         }
     }
@@ -1103,12 +1248,8 @@ public static class DioramaBuilder
         AddCylinder(pond, "LilyPad1", new Vector3(-0.4f, 0.1f, 0.2f), 0.22f, 0.03f, ForestGreen);
         AddCylinder(pond, "LilyPad2", new Vector3(0.35f, 0.1f, -0.3f), 0.18f, 0.03f, MeadowGreen);
 
-        var cinar = new Node3D { Name = "GiantCinarTree", Position = ExpandPos(-18.5f, 0, 7.2f), Scale = Vector3.One * ModelScale };
-        parent.AddChild(cinar);
-        cinar.AddChild(new MeshInstance3D { Position = new Vector3(0, 1.4f, 0), Mesh = new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.52f, Height = 2.8f, RadialSegments = 18 }, MaterialOverride = _barkPbr });
-        AddSphere(cinar, "BigCinarCrown1", new Vector3(0, 3.45f, 0), 1.82f, ForestGreen, 24, 16);
-        AddSphere(cinar, "BigCinarCrown2", new Vector3(0.9f, 2.95f, 0.7f), 1.32f, OliveGreen, 20, 12);
-        AddSphere(cinar, "BigCinarCrown3", new Vector3(-0.8f, 3.05f, -0.6f), 1.25f, MeadowGreen, 20, 12);
+        var cinar = GlbHelper.Spawn(parent, "res://assets/models/nature/tree_oak.glb", ExpandPos(-18.5f, 0, 7.2f), Vector3.One * (3.1f * ModelScale), rotYDeg: 25f, name: "GiantCinarTree");
+        if (cinar is not null) GlbHelper.ApplyWindSway(cinar, 0.045f, leavesOnly: false);
     }
 
     private static void BuildLivingButterflies(Node3D parent, DioramaResult result)
@@ -1123,6 +1264,28 @@ public static class DioramaBuilder
             var angle = i * Mathf.Pi * 0.5f;
             AddBox(orbit, $"Butterfly_{i}", new Vector3(Mathf.Cos(angle) * 4.5f, (i % 2) * 0.6f, Mathf.Sin(angle) * 4.5f), new Vector3(0.18f, 0.04f, 0.14f), colors[i]);
         }
+
+        // Golden Hour sunbeam dust / pollen motes drifting across the valley
+        parent.AddChild(new GpuParticles3D
+        {
+            Name = "ValleyPollenMotes",
+            Position = ExpandPos(0, 2.2f, 2.0f),
+            Amount = 48,
+            Lifetime = 4.5f,
+            ProcessMaterial = new ParticleProcessMaterial
+            {
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+                EmissionBoxExtents = new Vector3(38f, 3.5f, 32f),
+                Direction = new Vector3(0.3f, 0.1f, 0.2f),
+                Spread = 45f,
+                InitialVelocityMin = 0.25f,
+                InitialVelocityMax = 0.65f,
+                Gravity = Vector3.Zero,
+                ScaleMin = 0.6f,
+                ScaleMax = 1.2f
+            },
+            DrawPass1 = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 6, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(1.0f, 0.92f, 0.65f, 0.7f), EmissionEnabled = true, Emission = new Color("#FFE48F"), EmissionEnergyMultiplier = 0.9f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha } }
+        });
     }
 
     private static MeshInstance3D AddMatBox(Node3D parent, string name, Vector3 pos, Vector3 size, Material mat, float rotX = 0, float rotY = 0, float rotZ = 0)

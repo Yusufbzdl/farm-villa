@@ -104,4 +104,54 @@ public static class GlbHelper
         foreach (Node child in node.GetChildren())
             NormalizeMaterials(child, resPath);
     }
+
+    /// <summary>Applies GPU vertex wind sway to foliage/leaf/crop surfaces while preserving PBR textures.</summary>
+    public static void ApplyWindSway(Node node, float swayStrength = 0.07f, bool leavesOnly = true)
+    {
+        if (node is MeshInstance3D mi && mi.Mesh is not null)
+        {
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                var mat = mi.GetActiveMaterial(i) as StandardMaterial3D ?? mi.Mesh.SurfaceGetMaterial(i) as StandardMaterial3D;
+                if (mat is null) continue;
+                var mName = (mat.ResourceName ?? string.Empty).ToLowerInvariant();
+                var nName = mi.Name.ToString().ToLowerInvariant();
+                if (leavesOnly && !mName.Contains("leaf") && !mName.Contains("leaves") && !mName.Contains("foliage")
+                    && !mName.Contains("needle") && !mName.Contains("frond") && !mName.Contains("grass")
+                    && !nName.Contains("leaf") && !nName.Contains("canopy") && mat.Transparency == BaseMaterial3D.TransparencyEnum.Disabled)
+                {
+                    continue;
+                }
+                mi.SetSurfaceOverrideMaterial(i, PbrMaterialFactory.CreateWindSwayMaterial(mat.AlbedoTexture, mat.NormalTexture, mat.AlbedoColor, swayStrength));
+            }
+        }
+        foreach (Node child in node.GetChildren())
+            ApplyWindSway(child, swayStrength, leavesOnly);
+    }
+
+    public static bool TryPlayAnimation(Node node, string? preferred = null)
+    {
+        if (node is AnimationPlayer ap)
+        {
+            var anims = ap.GetAnimationList();
+            if (anims.Length > 0)
+            {
+                var pick = anims[0];
+                if (!string.IsNullOrEmpty(preferred))
+                {
+                    foreach (var a in anims)
+                    {
+                        if (a.Contains(preferred, System.StringComparison.OrdinalIgnoreCase)) { pick = a; break; }
+                    }
+                }
+                ap.Play(pick);
+                return true;
+            }
+        }
+        foreach (Node child in node.GetChildren())
+        {
+            if (TryPlayAnimation(child, preferred)) return true;
+        }
+        return false;
+    }
 }
