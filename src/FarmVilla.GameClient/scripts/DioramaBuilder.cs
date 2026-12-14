@@ -46,6 +46,8 @@ public static class DioramaBuilder
         public StandardMaterial3D? MainCanalWaterMat { get; set; }
         public ShaderMaterial? CanalWaterShaderMat { get; set; }
         public List<Node3D> PondFishNodes { get; } = new();
+        public Node3D? PondRippleRing { get; set; }
+        public Node3D? ValleyBirdsOrbit { get; set; }
         public StandardMaterial3D? ValveHandleMat { get; set; }
         public StandardMaterial3D? FarmhouseRoofMatA { get; set; }
         public StandardMaterial3D? FarmhouseRoofMatB { get; set; }
@@ -853,6 +855,9 @@ public static class DioramaBuilder
         parent.AddChild(mill);
 
         AddMatBox(mill, "StoneLower", new Vector3(-1.1f, 0.45f, 0), new Vector3(2.6f, 0.9f, 2.8f), _stonePbr!);
+        AddMatBox(mill, "MillFlume", new Vector3(0.55f, 1.72f, -0.85f), new Vector3(0.46f, 0.14f, 1.85f), _oakDarkPbr!, rotX: -12f);
+        AddBox(mill, "MillFlumeWater", new Vector3(0.55f, 1.78f, -0.85f), new Vector3(0.28f, 0.06f, 1.80f), RiverBlue, roughness: 0.1f);
+        AddBox(mill, "MillWheelFoam", new Vector3(0.55f, 0.08f, 0.15f), new Vector3(0.75f, 0.08f, 0.95f), RiverFoam, roughness: 0.4f);
         var millHut = new Node3D { Name = "MillHutRoot", Position = new Vector3(-1.1f, 0, 0) };
         mill.AddChild(millHut);
         AddMatBox(millHut, "MillHut", new Vector3(0, 1.55f, 0), new Vector3(2.4f, 1.4f, 2.6f), _plasterPbr!);
@@ -1221,6 +1226,9 @@ public static class DioramaBuilder
         var waterFill = new MeshInstance3D { Name = "ReservoirWater", Position = new Vector3(0, 0.72f, 0), Mesh = new CylinderMesh { TopRadius = 1.2f, BottomRadius = 1.2f, Height = 0.45f, RadialSegments = 24 }, MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.9f) };
         res.AddChild(waterFill);
         result.ReservoirWaterMesh = waterFill;
+        // Copper sluice spout & falling water jet feeding into FeederCanalBed
+        AddBox(res, "ReservoirSpout", new Vector3(-0.22f, 0.62f, 1.48f), new Vector3(0.36f, 0.16f, 0.48f), CopperMatte, metallic: 0.5f);
+        AddMatBox(res, "ReservoirJet", new Vector3(-0.22f, 0.36f, 1.72f), new Vector3(0.22f, 0.56f, 0.16f), PbrMaterialFactory.CreateWater(RiverBlue, 0.90f));
         RegisterActionSpot(parent, result, "reservoir", "Su Rezervuarı", resPos, 4.0f, 3.6f, "💧 Rezervuar", new Color("#7EE8FA"));
     }
 
@@ -1403,6 +1411,15 @@ public static class DioramaBuilder
             AddMatBox(fish, "Tail", new Vector3(0, 0, -0.10f), new Vector3(0.03f, 0.08f, 0.09f), new StandardMaterial3D { AlbedoColor = fishColor });
             result.PondFishNodes.Add(fishPivot);
         }
+        var ripple = new MeshInstance3D
+        {
+            Name = "PondRippleRing",
+            Position = new Vector3(0.15f, 0.095f, -0.08f),
+            Mesh = new TorusMesh { InnerRadius = 0.24f, OuterRadius = 0.28f, Rings = 16, RingSegments = 8 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.98f, 1.0f, 0.55f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.15f }
+        };
+        pond.AddChild(ripple);
+        result.PondRippleRing = ripple;
         RegisterActionSpot(parent, result, "fishing_pond", "Balık Göleti", pondPos, 4.6f, 3.8f, "🎣 Gölet", new Color("#7EE8FA"));
 
         BuildOrganicTree(parent, "GiantCinarTree", ExpandPos(-18.5f, 0, 7.2f), "oak", 1.48f, 25f);
@@ -1515,6 +1532,25 @@ public static class DioramaBuilder
         {
             var angle = i * Mathf.Pi * 0.5f;
             AddBox(orbit, $"Butterfly_{i}", new Vector3(Mathf.Cos(angle) * 4.5f, (i % 2) * 0.6f, Mathf.Sin(angle) * 4.5f), new Vector3(0.18f, 0.04f, 0.14f), colors[i]);
+        }
+
+        // Soaring valley birds circling gracefully high above the valley
+        var birdsOrbit = new Node3D { Name = "ValleyBirdsOrbit", Position = ExpandPos(0, 14.5f, 0), Scale = Vector3.One * ModelScale };
+        parent.AddChild(birdsOrbit);
+        result.ValleyBirdsOrbit = birdsOrbit;
+        for (var b = 0; b < 3; b++)
+        {
+            var bAngle = b * Mathf.Tau / 3f;
+            var bird = new Node3D
+            {
+                Name = $"ValleyBird_{b}",
+                Position = new Vector3(Mathf.Cos(bAngle) * 12.0f, (b % 2) * 1.4f, Mathf.Sin(bAngle) * 12.0f),
+                RotationDegrees = new Vector3(0, -Mathf.RadToDeg(bAngle), 0)
+            };
+            birdsOrbit.AddChild(bird);
+            AddBox(bird, "Body", Vector3.Zero, new Vector3(0.16f, 0.12f, 0.42f), WarmCream);
+            AddBox(bird, "WingL", new Vector3(-0.32f, 0.06f, 0), new Vector3(0.56f, 0.04f, 0.18f), WarmCream).RotationDegrees = new Vector3(0, 0, 14f);
+            AddBox(bird, "WingR", new Vector3(0.32f, 0.06f, 0), new Vector3(0.56f, 0.04f, 0.18f), WarmCream).RotationDegrees = new Vector3(0, 0, -14f);
         }
 
         // Golden Hour sunbeam dust / pollen motes drifting across the valley

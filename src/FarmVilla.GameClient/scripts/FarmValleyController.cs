@@ -188,8 +188,30 @@ public partial class FarmValleyController : Node3D
         }
         if (_diorama.ButterfliesOrbit is not null)
             _diorama.ButterfliesOrbit.RotateY(dt * 0.45f);
+        if (_diorama.ValleyBirdsOrbit is not null)
+            _diorama.ValleyBirdsOrbit.RotateY(-dt * 0.14f);
+        if (_diorama.PondRippleRing is not null)
+        {
+            var rCycle = (float)(_ambientTime % 2.2) / 2.2f;
+            var rScale = 0.65f + rCycle * 1.35f;
+            _diorama.PondRippleRing.Scale = new Vector3(rScale, 1.0f, rScale);
+        }
         for (var f = 0; f < _diorama.PondFishNodes.Count; f++)
             _diorama.PondFishNodes[f].RotateY(dt * (0.42f + f * 0.14f));
+        for (var p = 0; p < _plots.Count; p++)
+        {
+            var pl = _plots[p];
+            if (!pl.PlotRoot.Visible || !pl.PlantGroup.Visible) continue;
+            if (pl.Logic.IsReadyToHarvest)
+            {
+                var pulse = 1.0f + Mathf.Sin((float)_ambientTime * 2.8f + p * 0.6f) * 0.045f;
+                pl.PlantGroup.Scale = new Vector3(pulse, pulse, pulse);
+            }
+            else if (pl.PlantGroup.Scale != Vector3.One)
+            {
+                pl.PlantGroup.Scale = Vector3.One;
+            }
+        }
         if (_diorama.WaterfallFoam is not null)
         {
             var pulse = 1.0f + Mathf.Sin((float)_ambientTime * 4.0f) * 0.08f;
