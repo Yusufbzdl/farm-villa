@@ -198,15 +198,17 @@ public static class CropMeshFactory
     private static void BuildWheat(Node3D group, Color leafColor, bool mature)
     {
         var stalkColor = mature ? WheatGold : leafColor;
-        var height = mature ? 0.62f : 0.40f;
+        var height = mature ? 0.64f : 0.40f;
         foreach (var offset in RowOffsets)
         {
-            AddCylinder(group, offset + new Vector3(-0.06f, height * 0.5f, 0), 0.028f, height, stalkColor);
-            AddCylinder(group, offset + new Vector3(0.06f, height * 0.48f, 0.05f), 0.028f, height * 0.95f, stalkColor);
+            AddCylinder(group, offset + new Vector3(-0.08f, height * 0.5f, -0.04f), 0.026f, height, stalkColor);
+            AddCylinder(group, offset + new Vector3(0.00f, height * 0.52f, 0.06f), 0.026f, height * 1.02f, stalkColor);
+            AddCylinder(group, offset + new Vector3(0.08f, height * 0.48f, -0.02f), 0.026f, height * 0.95f, stalkColor);
             if (mature)
             {
-                AddSphere(group, offset + new Vector3(-0.06f, height + 0.04f, 0), 0.055f, WheatGold);
-                AddSphere(group, offset + new Vector3(0.06f, height * 0.95f + 0.04f, 0.05f), 0.055f, WheatGold);
+                AddSphere(group, offset + new Vector3(-0.08f, height + 0.04f, -0.04f), 0.055f, WheatGold);
+                AddSphere(group, offset + new Vector3(0.00f, height * 1.02f + 0.05f, 0.06f), 0.060f, WheatGold);
+                AddSphere(group, offset + new Vector3(0.08f, height * 0.95f + 0.04f, -0.02f), 0.055f, WheatGold);
             }
         }
     }
@@ -247,48 +249,58 @@ public static class CropMeshFactory
 
     private static void BuildStrawberries(Node3D group, Color leafColor, bool mature)
     {
-        foreach (var offset in new[] { RowOffsets[0], RowOffsets[2], RowOffsets[4], RowOffsets[6], RowOffsets[8] })
+        foreach (var offset in RowOffsets)
         {
-            AddSphere(group, offset + new Vector3(0, 0.12f, 0), 0.20f, leafColor);
+            AddSphere(group, offset + new Vector3(0, 0.11f, 0), 0.17f, leafColor);
             if (mature)
             {
-                AddSphere(group, offset + new Vector3(0.14f, 0.11f, 0.12f), 0.06f, StrawberryRed);
-                AddSphere(group, offset + new Vector3(-0.14f, 0.11f, 0.10f), 0.06f, StrawberryRed);
-                AddSphere(group, offset + new Vector3(0.0f, 0.14f, -0.15f), 0.06f, StrawberryRed);
+                AddSphere(group, offset + new Vector3(0.11f, 0.10f, 0.09f), 0.055f, StrawberryRed);
+                AddSphere(group, offset + new Vector3(-0.11f, 0.10f, 0.08f), 0.055f, StrawberryRed);
+                AddSphere(group, offset + new Vector3(0.0f, 0.13f, -0.11f), 0.055f, StrawberryRed);
             }
             else
             {
-                AddSphere(group, offset + new Vector3(0.12f, 0.16f, 0.10f), 0.04f, Colors.White);
+                AddSphere(group, offset + new Vector3(0.09f, 0.16f, 0.07f), 0.042f, Colors.White);
+                AddSphere(group, offset + new Vector3(-0.08f, 0.15f, -0.06f), 0.038f, Colors.White);
             }
         }
     }
 
     private static void BuildEggplants(Node3D group, Color leafColor, bool mature)
     {
-        foreach (var offset in new[] { RowOffsets[0], RowOffsets[2], RowOffsets[6], RowOffsets[8] })
+        foreach (var offset in new[] { RowOffsets[0], RowOffsets[2], RowOffsets[4], RowOffsets[6], RowOffsets[8] })
         {
-            AddSphere(group, offset + new Vector3(0, 0.24f, 0), 0.24f, DarkLeaf);
+            AddSphere(group, offset + new Vector3(0, 0.22f, 0), 0.21f, DarkLeaf);
             if (mature)
             {
-                AddCylinder(group, offset + new Vector3(0.16f, 0.18f, 0.14f), 0.065f, 0.18f, EggplantPurple);
-                AddCylinder(group, offset + new Vector3(-0.15f, 0.18f, 0.12f), 0.065f, 0.18f, EggplantPurple);
+                AddCylinder(group, offset + new Vector3(0.14f, 0.17f, 0.12f), 0.06f, 0.18f, EggplantPurple);
+                AddCylinder(group, offset + new Vector3(-0.13f, 0.17f, 0.10f), 0.06f, 0.18f, EggplantPurple);
+            }
+            else
+            {
+                AddSphere(group, offset + new Vector3(0.10f, 0.30f, 0.10f), 0.045f, new Color("#B56BFF"));
+                AddSphere(group, offset + new Vector3(-0.09f, 0.28f, -0.09f), 0.04f, new Color("#B56BFF"));
             }
         }
     }
 
     private static void BuildPumpkins(Node3D group, Color leafColor, bool mature)
     {
-        // Sprawling vines + 2 large pumpkins per bed
-        AddBox(group, new Vector3(0, 0.05f, 0), new Vector3(1.3f, 0.04f, 0.08f), leafColor);
-        AddBox(group, new Vector3(0, 0.05f, 0), new Vector3(0.08f, 0.04f, 1.3f), leafColor);
+        // Sprawling vines + 3 large pumpkins per bed (or golden blossoms while growing)
+        AddBox(group, new Vector3(0, 0.05f, 0), new Vector3(1.32f, 0.04f, 0.08f), leafColor);
+        AddBox(group, new Vector3(0, 0.05f, 0), new Vector3(0.08f, 0.04f, 1.32f), leafColor);
 
-        foreach (var pos in new[] { new Vector3(-0.38f, 0, -0.30f), new Vector3(0.38f, 0, 0.30f) })
+        foreach (var pos in new[] { new Vector3(-0.40f, 0, -0.34f), new Vector3(0.04f, 0, 0.02f), new Vector3(0.40f, 0, 0.34f) })
         {
-            AddSphere(group, pos + new Vector3(0.22f, 0.12f, 0), 0.16f, DarkLeaf);
+            AddSphere(group, pos + new Vector3(0.20f, 0.11f, 0), 0.15f, DarkLeaf);
             if (mature)
             {
-                AddSphere(group, pos + new Vector3(0, 0.20f, 0), 0.24f, PumpkinOrange);
-                AddCylinder(group, pos + new Vector3(0, 0.44f, 0), 0.035f, 0.12f, DarkLeaf);
+                AddSphere(group, pos + new Vector3(0, 0.19f, 0), 0.22f, PumpkinOrange);
+                AddCylinder(group, pos + new Vector3(0, 0.41f, 0), 0.032f, 0.11f, DarkLeaf);
+            }
+            else
+            {
+                AddSphere(group, pos + new Vector3(0, 0.14f, 0), 0.075f, new Color("#F6D04D"));
             }
         }
     }

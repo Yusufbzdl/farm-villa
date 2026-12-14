@@ -799,14 +799,18 @@ public static class DioramaBuilder
         AddMatBox(well, "CrankHandle", new Vector3(0.92f, 1.38f, 0), new Vector3(0.06f, 0.24f, 0.06f), _oakDarkPbr!);
 
         // Blue-shingled gabled roof with timber rafters
-        var blueRoofMatA = PbrMaterialFactory.Create("clay_roof", new Color("#4174BD"), 0.45f, 0.72f, 0.8f);
-        var blueRoofMatB = PbrMaterialFactory.Create("clay_roof", new Color("#315B9B"), 0.45f, 0.74f, 0.8f);
+        var blueRoofMatA = PbrMaterialFactory.Create("plaster_wall", new Color("#4378CA"), 0.45f, 0.68f, 0.7f);
+        var blueRoofMatB = PbrMaterialFactory.Create("plaster_wall", new Color("#315B9F"), 0.45f, 0.72f, 0.7f);
         AddGabledRoof(well, "WellRoof", 1.98f, 1.72f, 1.42f, 0.54f, 0.24f, blueRoofMatA, blueRoofMatB, _oakPbr!, ridgeAlongX: false);
         AddMatBox(well, "WellRidgeBeam", new Vector3(0, 2.52f, 0), new Vector3(0.11f, 0.11f, 1.78f), _oakPbr!);
 
-        // Grass tufts & small stones around base
+        // Grass tufts, mushrooms & small stones around base
         GlbHelper.Spawn(well, "res://assets/models/realistic/grass_medium_01/grass_medium_01.gltf", new Vector3(-0.98f, 0.0f, 0.55f), Vector3.One * 0.75f);
         GlbHelper.Spawn(well, "res://assets/models/realistic/grass_medium_01/grass_medium_01.gltf", new Vector3(0.92f, 0.0f, -0.62f), Vector3.One * 0.70f, rotYDeg: 75f);
+        AddCylinder(well, "WellMushStem1", new Vector3(-1.05f, 0.07f, 0.35f), 0.03f, 0.14f, WarmCream);
+        AddSphere(well, "WellMushCap1", new Vector3(-1.05f, 0.15f, 0.35f), 0.07f, new Color("#A6542B"));
+        AddCylinder(well, "WellMushStem2", new Vector3(-0.95f, 0.05f, 0.28f), 0.022f, 0.10f, WarmCream);
+        AddSphere(well, "WellMushCap2", new Vector3(-0.95f, 0.11f, 0.28f), 0.05f, new Color("#B86234"));
 
         var bucket = GlbHelper.Spawn(well, "res://assets/models/realistic/wooden_bucket_01/wooden_bucket_01.gltf", new Vector3(1.12f, 0.0f, 0.35f), Vector3.One * 0.9f);
         var bWater = new MeshInstance3D
@@ -1373,11 +1377,12 @@ public static class DioramaBuilder
         GlbHelper.Spawn(pond, "res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(1.55f, 0.05f, 1.35f), Vector3.One * 0.65f, rotYDeg: 25f);
         GlbHelper.Spawn(pond, "res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(-1.35f, 0.05f, -1.45f), Vector3.One * 0.60f, rotYDeg: 110f);
 
-        // Wooden mini fishing dock + stool + propped fishing rod
+        // Wooden mini fishing dock + stool + basket + propped fishing rod
         AddMatBox(pond, "PondDock", new Vector3(-1.82f, 0.18f, 0), new Vector3(1.15f, 0.08f, 0.85f), _oakPbr!);
         AddMatBox(pond, "PondDockPostL", new Vector3(-1.35f, 0.10f, -0.34f), new Vector3(0.09f, 0.34f, 0.09f), _oakDarkPbr!);
         AddMatBox(pond, "PondDockPostR", new Vector3(-1.35f, 0.10f, 0.34f), new Vector3(0.09f, 0.34f, 0.09f), _oakDarkPbr!);
         AddCylinder(pond, "FishingStool", new Vector3(-2.05f, 0.30f, 0.16f), 0.16f, 0.20f, new Color("#8E5D38"));
+        AddCylinder(pond, "FishBasket", new Vector3(-1.62f, 0.32f, -0.22f), 0.14f, 0.18f, new Color("#B8884A"));
         AddMatBox(pond, "FishingRod", new Vector3(-1.15f, 0.44f, -0.26f), new Vector3(1.15f, 0.035f, 0.035f), _oakDarkPbr!, rotZ: 28f);
 
         // Lily pads with lotus blossoms

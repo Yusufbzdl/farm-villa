@@ -731,6 +731,16 @@ public partial class FarmValleyController : Node3D
                     MaterialOverride = soilMat
                 });
             }
+            foreach (var clod in new[] { new Vector3(-0.60f, 0.18f, -0.60f), new Vector3(0.62f, 0.18f, -0.56f), new Vector3(-0.58f, 0.18f, 0.60f), new Vector3(0.60f, 0.18f, 0.58f) })
+            {
+                furrowGroup.AddChild(new MeshInstance3D
+                {
+                    Name = $"SoilClod_{i}_{clod.X:0.0}",
+                    Position = clod,
+                    Mesh = new SphereMesh { Radius = 0.06f, Height = 0.07f, RadialSegments = 8, Rings = 6 },
+                    MaterialOverride = soilMat
+                });
+            }
 
             var waterDotMat = new StandardMaterial3D { AlbedoColor = new Color("#1AAAD4"), Roughness = 0.28f };
             plotRoot.AddChild(new MeshInstance3D
