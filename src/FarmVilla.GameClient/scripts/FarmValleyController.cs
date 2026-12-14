@@ -64,6 +64,7 @@ public partial class FarmValleyController : Node3D
     private bool _waterPumpBuilt;
     private bool _resetPending;
     private double _pierFishingCooldown;
+    private double _pondFishingCooldown;
     private double _orchardHarvestCooldown;
     private double _dailyGiftCooldown;
     private int _timeOfDayIndex = 2; // 0=Sabah, 1=Öğle, 2=Altın Saat, 3=Akşam
@@ -187,6 +188,8 @@ public partial class FarmValleyController : Node3D
         }
         if (_diorama.ButterfliesOrbit is not null)
             _diorama.ButterfliesOrbit.RotateY(dt * 0.45f);
+        for (var f = 0; f < _diorama.PondFishNodes.Count; f++)
+            _diorama.PondFishNodes[f].RotateY(dt * (0.42f + f * 0.14f));
         if (_diorama.WaterfallFoam is not null)
         {
             var pulse = 1.0f + Mathf.Sin((float)_ambientTime * 4.0f) * 0.08f;
@@ -525,6 +528,14 @@ public partial class FarmValleyController : Node3D
             pierPin.Modulate = new Color("#7EE8FA");
         }
 
+        if (_pondFishingCooldown > 0) _pondFishingCooldown = Math.Max(0, _pondFishingCooldown - delta);
+        if (_diorama.InteractivePins.TryGetValue("fishing_pond", out var pondPin))
+        {
+            pondPin.Visible = _pondFishingCooldown <= 0;
+            pondPin.Text = "🎣 Gölet";
+            pondPin.Modulate = new Color("#7EE8FA");
+        }
+
         if (_orchardHarvestCooldown > 0) _orchardHarvestCooldown = Math.Max(0, _orchardHarvestCooldown - delta);
         if (_dailyGiftCooldown > 0) _dailyGiftCooldown = Math.Max(0, _dailyGiftCooldown - delta);
         _hud.UpdateDailyGiftButton(_dailyGiftCooldown <= 0, (int)Math.Ceiling(_dailyGiftCooldown));
@@ -608,7 +619,7 @@ public partial class FarmValleyController : Node3D
 
     private void BuildInteractivePlots()
     {
-        var soilMatTemplate = PbrMaterialFactory.Create("farm_soil", new Color("#D4C2AA"), 2.4f, 0.94f, 1.0f, triplanar: false);
+        var soilMatTemplate = PbrMaterialFactory.Create("farm_soil", new Color(1.45f, 1.25f, 1.05f), 2.4f, 0.90f, 1.0f, triplanar: false);
         var frameMat = PbrMaterialFactory.Create("oak_planks", new Color("#A6774A"), 1.0f, 0.85f, 0.9f, triplanar: false);
 
         (float X, float Y, float Z, int Elev, string RegionId, bool StartConn, int ExtraTier)[] specs =
@@ -1015,6 +1026,12 @@ public partial class FarmValleyController : Node3D
         var open = _waterNetwork.Nodes["ana_vana"].IsValveOpen;
         if (_diorama.MainCanalWaterMat is not null)
             _diorama.MainCanalWaterMat.AlbedoColor = open ? new Color("#1AAAD4") : new Color("#8A8275");
+        if (_diorama.CanalWaterShaderMat is not null)
+        {
+            _diorama.CanalWaterShaderMat.SetShaderParameter("flow_speed", open ? 0.55f : 0.0f);
+            _diorama.CanalWaterShaderMat.SetShaderParameter("shallow_color", open ? new Color(0.42f, 0.84f, 0.87f, 0.78f) : new Color(0.55f, 0.52f, 0.45f, 0.45f));
+            _diorama.CanalWaterShaderMat.SetShaderParameter("deep_color", open ? new Color(0.12f, 0.44f, 0.62f, 0.90f) : new Color(0.42f, 0.40f, 0.35f, 0.55f));
+        }
         if (_diorama.ValveHandleMat is not null)
             _diorama.ValveHandleMat.AlbedoColor = open ? new Color("#B87333") : new Color("#C85A32");
     }
@@ -1268,6 +1285,35 @@ public partial class FarmValleyController : Node3D
                 }, Enabled: _pierFishingCooldown <= 0));
                 break;
 
+            case "fishing_pond":
+                status = _pondFishingCooldown <= 0
+                    ? "Gölet sakin! Olta atıp gölet balığı yakalayabilirsin."
+                    : $"Gölette balıklar dinleniyor ({_pondFishingCooldown:0} sn)";
+                actions.Add(new ContextualActionItem("🎣 Gölette Balık Tut (+15A)", new Color("#2694B8"), () =>
+                {
+                    if (GuardReadOnlyVisit() || _pondFishingCooldown > 0) return;
+                    if (!_backpack.CanFitAll(1))
+                    {
+                        _hud.ShowToast("Sırt çantası dolu; önce ambara aktar!");
+                        return;
+                    }
+                    void CatchPondFish()
+                    {
+                        _pondFishingCooldown = 45.0;
+                        _backpack.TryAddAll("trout", 1);
+                        _progression.AddGold(15);
+                        _progression.AddEarnedXp(18, _catalog.Levels);
+                        SpawnWaterSplash(spot.WorldPos + new Vector3(0.4f, 0.2f, 0));
+                        _audio.PlayWaterChime();
+                        _popups.Spawn(spot.WorldPos, "+1 Sazan/Alabalık (+15A, +18 XP)", new Color("#7EE8FA"));
+                        HandleBuildingClick(spot);
+                        RefreshHud();
+                    }
+                    if (_capturePreviewMode) CatchPondFish();
+                    else _farmer.WalkTo(spot.WorldPos + new Vector3(-3.8f, 0, 0), performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: CatchPondFish);
+                }, Enabled: _pondFishingCooldown <= 0));
+                break;
+
             case "orchard":
                 if (!_unlockedRegionIds.Contains("gunes_teraslari"))
                 {
@@ -1512,28 +1558,28 @@ public partial class FarmValleyController : Node3D
         var isFertilized = plot.Logic.AppliedCompost is not null;
         if (!plot.IsTilled)
         {
-            plot.SoilMaterial.AlbedoColor = new Color("#8EA366");
-            plot.SoilMaterial.Roughness = 0.96f;
+            plot.SoilMaterial.AlbedoColor = new Color(1.55f, 1.32f, 1.08f); // Warm golden-brown fallow earth
+            plot.SoilMaterial.Roughness = 0.94f;
         }
         else if (isFertilized && plot.Logic.Moisture > 25)
         {
-            plot.SoilMaterial.AlbedoColor = new Color("#43381E"); // Humus-rich wet fertilized soil
-            plot.SoilMaterial.Roughness = 0.36f;
+            plot.SoilMaterial.AlbedoColor = new Color(1.00f, 0.86f, 0.62f); // Humus-rich wet fertilized soil
+            plot.SoilMaterial.Roughness = 0.35f;
         }
         else if (isFertilized)
         {
-            plot.SoilMaterial.AlbedoColor = new Color("#7D683F"); // Fertilized dry loam
-            plot.SoilMaterial.Roughness = 0.84f;
+            plot.SoilMaterial.AlbedoColor = new Color(1.62f, 1.42f, 1.08f); // Fertilized dry loam
+            plot.SoilMaterial.Roughness = 0.82f;
         }
         else if (plot.Logic.Moisture > 25)
         {
-            plot.SoilMaterial.AlbedoColor = new Color("#513723"); // Wet darkened damp soil
+            plot.SoilMaterial.AlbedoColor = new Color(0.96f, 0.80f, 0.64f); // Wet darkened damp soil
             plot.SoilMaterial.Roughness = 0.38f;
         }
         else
         {
-            plot.SoilMaterial.AlbedoColor = new Color("#A67F58");
-            plot.SoilMaterial.Roughness = 0.94f;
+            plot.SoilMaterial.AlbedoColor = new Color(1.45f, 1.22f, 0.98f); // Warm milk-chocolate tilled soil
+            plot.SoilMaterial.Roughness = 0.90f;
         }
 
         plot.WaterDotMaterial.AlbedoColor = indicator switch
