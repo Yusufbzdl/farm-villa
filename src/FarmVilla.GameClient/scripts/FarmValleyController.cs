@@ -63,6 +63,9 @@ public partial class FarmValleyController : Node3D
     private bool _isVisitingNeighbor;
     private bool _waterPumpBuilt;
     private bool _resetPending;
+    private double _pierFishingCooldown;
+    private double _orchardHarvestCooldown;
+    private int _timeOfDayIndex = 2; // 0=Sabah, 1=Öğle, 2=Altın Saat, 3=Akşam
     private int _seasonIndex;
     private double _seasonTimer;
     private int _marketTick;
@@ -330,6 +333,7 @@ public partial class FarmValleyController : Node3D
         _hud.ClaimFestivalTierRequested += OnClaimFestivalTier;
         _hud.ToggleMuteRequested += OnToggleMute;
         _hud.ToggleLanguageRequested += OnToggleLanguage;
+        _hud.CycleTimeOfDayRequested += OnCycleTimeOfDay;
         _hud.ResetSaveRequested += OnResetSave;
         _hud.ActionCardDismissed += () =>
         {
@@ -509,6 +513,23 @@ public partial class FarmValleyController : Node3D
         {
             if (_diorama.InteractivePins.TryGetValue(staticPinKey, out var sp))
                 sp.Visible = false;
+        }
+
+        if (_pierFishingCooldown > 0) _pierFishingCooldown = Math.Max(0, _pierFishingCooldown - delta);
+        if (_diorama.InteractivePins.TryGetValue("pier", out var pierPin))
+        {
+            pierPin.Visible = _pierFishingCooldown <= 0;
+            pierPin.Text = "🎣 Balık";
+            pierPin.Modulate = new Color("#7EE8FA");
+        }
+
+        if (_orchardHarvestCooldown > 0) _orchardHarvestCooldown = Math.Max(0, _orchardHarvestCooldown - delta);
+        if (_diorama.InteractivePins.TryGetValue("orchard", out var orchardPin))
+        {
+            var orchardOpen = _unlockedRegionIds.Contains("gunes_teraslari");
+            orchardPin.Visible = orchardOpen && _orchardHarvestCooldown <= 0;
+            orchardPin.Text = "🍎 Elma";
+            orchardPin.Modulate = new Color("#FFB0C4");
         }
     }
 
@@ -1213,6 +1234,71 @@ public partial class FarmValleyController : Node3D
                 status = "Sis Bahçeleri çift iklim serası: Ekinler %50 daha hızlı büyür.";
                 actions.Add(new ContextualActionItem("💧 Kuruları Sula", new Color("#1AAAD4"), () => OnBatchWater()));
                 actions.Add(new ContextualActionItem("★ Hasat Et", new Color("#28803F"), () => OnBatchHarvest()));
+                break;
+
+            case "pier":
+                status = _pierFishingCooldown <= 0
+                    ? "Nehir berrak! Olta atıp alabalık yakalayabilirsin."
+                    : $"Yeni balık sürüsü bekleniyor ({_pierFishingCooldown:0} sn)";
+                actions.Add(new ContextualActionItem("🎣 Olta At (+1 Alabalık)", new Color("#2694B8"), () =>
+                {
+                    if (GuardReadOnlyVisit() || _pierFishingCooldown > 0) return;
+                    if (!_backpack.CanFitAll(1))
+                    {
+                        _hud.ShowToast("Sırt çantası dolu; önce ambara aktar!");
+                        return;
+                    }
+                    void CatchFish()
+                    {
+                        _pierFishingCooldown = 60.0;
+                        _backpack.TryAddAll("trout", 1);
+                        _progression.AddGold(10);
+                        _progression.AddEarnedXp(14, _catalog.Levels);
+                        SpawnWaterSplash(spot.WorldPos + new Vector3(1.2f, 0.2f, 0));
+                        _audio.PlayWaterChime();
+                        _popups.Spawn(spot.WorldPos, "+1 Alabalık (+10A, +14 XP)", new Color("#7EE8FA"));
+                        HandleBuildingClick(spot);
+                        RefreshHud();
+                    }
+                    if (_capturePreviewMode) CatchFish();
+                    else _farmer.WalkTo(spot.WorldPos, performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: CatchFish);
+                }, Enabled: _pierFishingCooldown <= 0));
+                break;
+
+            case "orchard":
+                if (!_unlockedRegionIds.Contains("gunes_teraslari"))
+                {
+                    status = "Güneş Terasları (Sv.3) açıldığında elma hasadı başlar.";
+                    actions.Add(new ContextualActionItem("🔒 Güneş Terasları", new Color("#7D7569"), () => { }, Enabled: false));
+                }
+                else
+                {
+                    status = _orchardHarvestCooldown <= 0
+                        ? "Elma ağaçları meyve verdi! (+2 Elma)"
+                        : $"Yeni elmalar olgunlaşıyor ({_orchardHarvestCooldown:0} sn)";
+                    actions.Add(new ContextualActionItem("🍎 Elma Topla (+2)", new Color("#C85A32"), () =>
+                    {
+                        if (GuardReadOnlyVisit() || _orchardHarvestCooldown > 0) return;
+                        if (!_backpack.CanFitAll(2))
+                        {
+                            _hud.ShowToast("Sırt çantası dolu; önce ambara aktar!");
+                            return;
+                        }
+                        void PickApples()
+                        {
+                            _orchardHarvestCooldown = 75.0;
+                            _backpack.TryAddAll("apple", 2);
+                            _progression.AddEarnedXp(18, _catalog.Levels);
+                            SpawnFlyingHarvestOrb(spot.WorldPos + new Vector3(0, 2.2f, 0), new Color("#FF746B"));
+                            _audio.PlayHarvestChime();
+                            _popups.Spawn(spot.WorldPos, "+2 Elma (+18 XP)", new Color("#FFB0C4"));
+                            HandleBuildingClick(spot);
+                            RefreshHud();
+                        }
+                        if (_capturePreviewMode) PickApples();
+                        else _farmer.WalkTo(spot.WorldPos, performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: PickApples);
+                    }, Enabled: _orchardHarvestCooldown <= 0));
+                }
                 break;
 
             default:
@@ -2158,6 +2244,23 @@ public partial class FarmValleyController : Node3D
         RefreshHud();
     }
 
+    private void OnCycleTimeOfDay()
+    {
+        _timeOfDayIndex = (_timeOfDayIndex + 1) % 4;
+        if (_sunLight is not null)
+        {
+            (_sunLight.LightColor, _sunLight.LightEnergy, var label) = _timeOfDayIndex switch
+            {
+                0 => (new Color(1.0f, 0.96f, 0.86f), 1.52f, "☀ Sabah"),
+                1 => (new Color(1.0f, 0.99f, 0.94f), 1.78f, "☀ Öğle"),
+                2 => (new Color(1.0f, 0.90f, 0.74f), 1.66f, "☀ Altın Saat"),
+                _ => (new Color(0.74f, 0.78f, 0.96f), 0.95f, "🌙 Akşam")
+            };
+            _hud.UpdateTimeOfDayLabel(label);
+            _hud.ShowToast($"Günün Saati: {label}");
+        }
+    }
+
     private void OnResetSave()
     {
         _resetPending = true;
@@ -2215,7 +2318,11 @@ public partial class FarmValleyController : Node3D
             : "Çanta: " + string.Join(", ", _backpack.Items.Select(kv => $"{GetItemDisplayName(kv.Key)} {kv.Value}"));
         var whText = _warehouse.Items.Count == 0
             ? "Ambar boş."
-            : "Ambar: " + string.Join(", ", _warehouse.Items.Select(kv => $"{GetItemDisplayName(kv.Key)} {kv.Value}"));
+            : "Ambar: " + string.Join(", ", _warehouse.Items.Select(kv =>
+            {
+                var unitGold = _catalog.Items.TryGetValue(kv.Key, out var itDef) ? $" ({itDef.BaseSellGold}A)" : "";
+                return $"{GetItemDisplayName(kv.Key)} ×{kv.Value}{unitGold}";
+            }));
 
         var text = _hud.CurrentTab switch
         {

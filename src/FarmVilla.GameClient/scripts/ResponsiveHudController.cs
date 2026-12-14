@@ -53,6 +53,7 @@ public partial class ResponsiveHudController : CanvasLayer
     public event Action<int>? ClaimFestivalTierRequested;
     public event Action? ToggleMuteRequested;
     public event Action? ToggleLanguageRequested;
+    public event Action? CycleTimeOfDayRequested;
     public event Action? ResetSaveRequested;
     public event Action? ActionCardDismissed;
 
@@ -97,6 +98,7 @@ public partial class ResponsiveHudController : CanvasLayer
     private Button _roofThemeBtn = null!;
     private Button _muteBtn = null!;
     private Button _langBtn = null!;
+    private Button _timeOfDayBtn = null!;
     private int _roofThemeCursor;
     private float _safeTopOffset;
     private float _safeBottomOffset;
@@ -297,6 +299,12 @@ public partial class ResponsiveHudController : CanvasLayer
         _upgradeHouseBtn.Text = houseLevel >= 3 ? "Ev (Maks. Sv.3)" : $"Ev Yükselt (Sv.{houseLevel + 1} • {houseLevel * 100}A)";
         _upgradeHouseBtn.Disabled = houseLevel >= 3;
         _muteBtn.Text = isMuted ? "Ses: Kapalı" : "Ses: Açık";
+    }
+
+    public void UpdateTimeOfDayLabel(string label)
+    {
+        if (_timeOfDayBtn is not null)
+            _timeOfDayBtn.Text = label;
     }
 
     public void UpdateStats(int level, int xp, int nextLevelXp, int gold, int diamonds, int backpackUsed, int backpackCap, int warehouseUsed, int warehouseCap, string seasonName, string goalText)
@@ -769,6 +777,11 @@ public partial class ResponsiveHudController : CanvasLayer
         _langBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _langBtn.Pressed += () => ToggleLanguageRequested?.Invoke();
         sysRow.AddChild(_langBtn);
+
+        _timeOfDayBtn = CreateActionButton("☀ Altın Saat", new Color("#B87333"), 26, 10);
+        _timeOfDayBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _timeOfDayBtn.Pressed += () => CycleTimeOfDayRequested?.Invoke();
+        sysRow.AddChild(_timeOfDayBtn);
 
         AddExpandedAction(sysRow, "Sıfırla", new Color("#7A2E2E"), 26, () => ResetSaveRequested?.Invoke());
     }

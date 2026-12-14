@@ -61,5 +61,36 @@
     "durationSeconds": 65,
     "xpReward": 16,
     "inputs": [{ "itemId": "wool", "quantity": 2 }]
+  },
+  {
+    "id": "mill_cornmeal",
+    "buildingId": "mill",
+    "outputItemId": "cornmeal",
+    "outputQuantity": 1,
+    "durationSeconds": 35,
+    "xpReward": 18,
+    "inputs": [{ "itemId": "corn", "quantity": 2 }]
+  },
+  {
+    "id": "make_apple_jam",
+    "buildingId": "jam_kitchen",
+    "outputItemId": "apple_jam",
+    "outputQuantity": 1,
+    "durationSeconds": 45,
+    "xpReward": 24,
+    "inputs": [{ "itemId": "apple", "quantity": 2 }]
+  },
+  {
+    "id": "bake_apple_pie",
+    "buildingId": "bakery",
+    "outputItemId": "apple_pie",
+    "outputQuantity": 1,
+    "durationSeconds": 65,
+    "xpReward": 44,
+    "inputs": [
+      { "itemId": "flour", "quantity": 1 },
+      { "itemId": "apple", "quantity": 2 },
+      { "itemId": "egg", "quantity": 1 }
+    ]
   }
 ]

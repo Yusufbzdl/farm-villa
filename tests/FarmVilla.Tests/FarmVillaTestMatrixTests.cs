@@ -1033,4 +1033,41 @@ public class FarmVillaTestMatrixTests
         Assert.Equal(1, mill.Tick(flourRec.DurationSeconds + 1, wh));
         Assert.Equal(flourRec.XpReward, mill.LastCompletedXp);
     }
+
+    [Fact]
+    public void OrchardAndPierRecipes_ApplePieCornmealAppleJam_WorkEndToEnd()
+    {
+        var dataPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data"));
+        var (catalog, errors) = GameDataLoader.LoadFromDirectory(dataPath);
+        Assert.Empty(errors);
+
+        Assert.True(catalog.Items.ContainsKey("apple"));
+        Assert.True(catalog.Items.ContainsKey("trout"));
+        Assert.True(catalog.Recipes.ContainsKey("mill_cornmeal"));
+        Assert.True(catalog.Recipes.ContainsKey("make_apple_jam"));
+        Assert.True(catalog.Recipes.ContainsKey("bake_apple_pie"));
+
+        var wh = new Warehouse(40);
+        wh.TryAddAll("corn", 2);
+        wh.TryAddAll("flour", 1);
+        wh.TryAddAll("apple", 4);
+        wh.TryAddAll("egg", 1);
+
+        var mill = new ProductionBuilding { Definition = catalog.Buildings["mill"] };
+        var jamKitchen = new ProductionBuilding { Definition = catalog.Buildings["jam_kitchen"] };
+        var bakery = new ProductionBuilding { Definition = catalog.Buildings["bakery"] };
+
+        Assert.True(mill.TryEnqueue(catalog.Recipes["mill_cornmeal"], wh));
+        Assert.True(jamKitchen.TryEnqueue(catalog.Recipes["make_apple_jam"], wh));
+        Assert.True(bakery.TryEnqueue(catalog.Recipes["bake_apple_pie"], wh));
+
+        Assert.Equal(1, mill.Tick(60, wh));
+        Assert.Equal(1, jamKitchen.Tick(60, wh));
+        Assert.Equal(1, bakery.Tick(80, wh));
+
+        Assert.Equal(1, wh.GetQuantity("cornmeal"));
+        Assert.Equal(1, wh.GetQuantity("apple_jam"));
+        Assert.Equal(1, wh.GetQuantity("apple_pie"));
+        Assert.Equal(catalog.Recipes["bake_apple_pie"].XpReward, bakery.LastCompletedXp);
+    }
 }

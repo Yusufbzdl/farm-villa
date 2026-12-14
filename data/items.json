@@ -6,12 +6,14 @@
   { "id": "strawberry", "displayName": "Çilek", "category": "crop", "baseSellGold": 24, "baseXp": 13 },
   { "id": "eggplant", "displayName": "Patlıcan", "category": "crop", "baseSellGold": 24, "baseXp": 13 },
   { "id": "pumpkin", "displayName": "Balkabağı", "category": "crop", "baseSellGold": 45, "baseXp": 24 },
+  { "id": "apple", "displayName": "Elma", "category": "crop", "baseSellGold": 22, "baseXp": 12 },
 
   { "id": "egg", "displayName": "Yumurta", "category": "animalProduct", "baseSellGold": 16, "baseXp": 8 },
   { "id": "milk", "displayName": "Süt", "category": "animalProduct", "baseSellGold": 26, "baseXp": 12 },
   { "id": "wool", "displayName": "Yün", "category": "animalProduct", "baseSellGold": 32, "baseXp": 15 },
   { "id": "truffle_byproduct", "displayName": "Özel Çiftlik Yan Ürünü", "category": "animalProduct", "baseSellGold": 48, "baseXp": 22 },
   { "id": "honey", "displayName": "Bal", "category": "animalProduct", "baseSellGold": 42, "baseXp": 20 },
+  { "id": "trout", "displayName": "Nehir Alabalığı", "category": "animalProduct", "baseSellGold": 28, "baseXp": 14 },
   { "id": "animal_waste", "displayName": "Organik Hayvan Atığı", "category": "compost", "baseSellGold": 4, "baseXp": 2 },
 
   { "id": "flour", "displayName": "Değirmen Unu", "category": "processedFood", "baseSellGold": 34, "baseXp": 14 },
@@ -21,6 +23,9 @@
   { "id": "tomato_sauce", "displayName": "Domates Sosu", "category": "processedFood", "baseSellGold": 68, "baseXp": 20 },
   { "id": "strawberry_jam", "displayName": "Çilek Reçeli", "category": "processedFood", "baseSellGold": 120, "baseXp": 34 },
   { "id": "fabric", "displayName": "Dokuma Kumaş", "category": "processedMaterial", "baseSellGold": 105, "baseXp": 32 },
+  { "id": "cornmeal", "displayName": "Mısır Unu", "category": "processedFood", "baseSellGold": 56, "baseXp": 18 },
+  { "id": "apple_jam", "displayName": "Elma Marmeladı", "category": "processedFood", "baseSellGold": 78, "baseXp": 24 },
+  { "id": "apple_pie", "displayName": "Elmalı Turta", "category": "processedFood", "baseSellGold": 185, "baseXp": 44 },
 
   { "id": "compost_standard", "displayName": "Standart Organik Kompost", "category": "compost", "baseSellGold": 14, "baseXp": 6 },
   { "id": "compost_enriched", "displayName": "Zenginleştirilmiş Kompost", "category": "compost", "baseSellGold": 32, "baseXp": 14 },

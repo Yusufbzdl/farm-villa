@@ -142,7 +142,7 @@ public static class DioramaBuilder
         BuildGrandValleyManor(parent, ExpandPos(-11.2f, 1.4f, -22.8f));
         BuildScenicGazebo(parent, ExpandPos(-3.8f, 1.4f, -22.0f));
 
-        BuildOrchardAndPond(parent);
+        BuildOrchardAndPond(parent, result);
         BuildLivingButterflies(parent, result);
         BuildRealisticFoliageAndProps(parent);
         BuildRegionBarriers(parent, result);
@@ -363,6 +363,7 @@ public static class DioramaBuilder
         foreach (var px in new[] { -0.15f, 1.05f })
             foreach (var pz in new[] { -0.45f, 0.45f })
                 AddMatBox(pier, $"PierPost_{px}_{pz}", new Vector3(px, 0.16f, pz), new Vector3(0.12f, 0.46f, 0.12f), _oakDarkPbr!);
+        RegisterActionSpot(parent, result, "pier", "Ahşap İskele", ExpandPos(pierX + 0.45f, 0.2f, pierZ), 3.8f, 3.2f, "🎣 Balık", new Color("#7EE8FA"));
 
         var boatPos = ExpandPos(RiverCenterX(7.2f) - 0.45f, 0.14f, 7.2f);
         var boat = new Node3D { Name = "RiverBoat", Position = boatPos, RotationDegrees = new Vector3(0, 14, 0), Scale = Vector3.One * ModelScale };
@@ -1021,7 +1022,10 @@ public static class DioramaBuilder
             new Vector3( 23.5f, 0.0f,  -1.5f),
             new Vector3( 23.0f, 1.5f, -15.5f),
             new Vector3(  1.2f, 1.4f, -24.5f),
-            new Vector3(-18.5f, 1.4f, -24.5f)
+            new Vector3(-18.5f, 1.4f, -24.5f),
+            new Vector3(-12.6f, 1.2f,  -4.2f),
+            new Vector3( -6.8f, 0.0f,  13.8f),
+            new Vector3(  4.8f, 0.0f,  13.2f)
         };
 
         string[] treeModels =
@@ -1229,17 +1233,19 @@ public static class DioramaBuilder
         RegisterActionSpot(parent, result, "jam_kitchen", "Reçel ve Sos Atölyesi", jamPos, 4.4f, 5.6f, "🍓 Reçel", new Color("#FFB0C4"));
     }
 
-    private static void BuildOrchardAndPond(Node3D parent)
+    private static void BuildOrchardAndPond(Node3D parent, DioramaResult result)
     {
         foreach (var pos in new[] { new Vector3(13.0f, 0.76f, 15.2f), new Vector3(16.5f, 0.76f, 15.6f), new Vector3(20.0f, 0.76f, 15.8f) })
         {
-            var ot = new Node3D { Position = ExpandPos(pos), Scale = Vector3.One * ModelScale };
-            parent.AddChild(ot);
-            ot.AddChild(new MeshInstance3D { Position = new Vector3(0, 0.75f, 0), Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.25f, Height = 1.5f, RadialSegments = 16 }, MaterialOverride = _barkPbr });
-            AddSphere(ot, $"OrchardCrown_{pos.X}_{pos.Z}", new Vector3(0, 1.95f, 0), 1.05f, OliveGreen, 20, 12);
-            AddSphere(ot, $"FruitA_{pos.X}_{pos.Z}", new Vector3(0.55f, 1.85f, 0.45f), 0.14f, Terracotta);
-            AddSphere(ot, $"FruitB_{pos.X}_{pos.Z}", new Vector3(-0.45f, 2.05f, 0.55f), 0.14f, new Color("#F2B830"));
+            var ot = GlbHelper.Spawn(parent, "res://assets/models/realistic/tree_small_02/tree_small_02.gltf", ExpandPos(pos), Vector3.One * (0.98f * ModelScale), rotYDeg: pos.X * 19f, name: $"OrchardTree_{pos.X:0}");
+            if (ot is not null)
+            {
+                GlbHelper.ApplyWindSway(ot, 0.045f);
+                AddSphere(ot, $"FruitA_{pos.X}_{pos.Z}", new Vector3(0.45f, 1.75f, 0.45f), 0.12f, Terracotta);
+                AddSphere(ot, $"FruitB_{pos.X}_{pos.Z}", new Vector3(-0.42f, 1.92f, 0.48f), 0.12f, new Color("#F2B830"));
+            }
         }
+        RegisterActionSpot(parent, result, "orchard", "Elma Bahçesi", ExpandPos(16.5f, 0.76f, 15.6f), 4.6f, 6.2f, "🍎 Elma", new Color("#FFB0C4"));
 
         var pond = new Node3D { Name = "StonePond", Position = ExpandPos(1.5f, 0.03f, 14.4f), Scale = Vector3.One * ModelScale };
         parent.AddChild(pond);
