@@ -48,6 +48,7 @@ public static class DioramaBuilder
         public List<Node3D> PondFishNodes { get; } = new();
         public Node3D? PondRippleRing { get; set; }
         public Node3D? ValleyBirdsOrbit { get; set; }
+        public GpuParticles3D? RainParticles { get; set; }
         public StandardMaterial3D? ValveHandleMat { get; set; }
         public StandardMaterial3D? FarmhouseRoofMatA { get; set; }
         public StandardMaterial3D? FarmhouseRoofMatB { get; set; }
@@ -104,6 +105,7 @@ public static class DioramaBuilder
 
         result.WellBucketWater = BuildStoneWell(parent, ExpandPos(1.8f, 0.0f, 1.8f));
         RegisterActionSpot(parent, result, "well", "Taş Kuyu", ExpandPos(1.8f, 0.0f, 1.8f), 3.4f, 5.8f, "💧 Kuyu", new Color("#7EE8FA"));
+        BuildFarmBell(parent, ExpandPos(-3.4f, 0.0f, 3.6f), result);
 
         // Region 2: Güneş Terasları (L-shaped Vineyard Cottage)
         BuildRusticCottage(parent, "VineyardCottage", ExpandPos(21.2f, 0.76f, 12.2f), TerracottaDark, rotYDeg: -90f, hasSideWing: true);
@@ -1574,6 +1576,51 @@ public static class DioramaBuilder
             },
             DrawPass1 = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 6, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(1.0f, 0.92f, 0.65f, 0.7f), EmissionEnabled = true, Emission = new Color("#FFE48F"), EmissionEnergyMultiplier = 0.9f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha } }
         });
+
+        // Dynamic Rain particles (toggled by weather system)
+        var rain = new GpuParticles3D
+        {
+            Name = "RainParticles",
+            Position = ExpandPos(0, 18.0f, 2.0f),
+            Amount = 220,
+            Lifetime = 1.15f,
+            Emitting = false,
+            ProcessMaterial = new ParticleProcessMaterial
+            {
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+                EmissionBoxExtents = new Vector3(44f, 0.5f, 38f),
+                Direction = new Vector3(-0.08f, -1.0f, 0.04f),
+                Spread = 3f,
+                InitialVelocityMin = 15.0f,
+                InitialVelocityMax = 20.0f,
+                Gravity = Vector3.Zero
+            },
+            DrawPass1 = new BoxMesh
+            {
+                Size = new Vector3(0.03f, 0.68f, 0.03f),
+                Material = new StandardMaterial3D { AlbedoColor = new Color(0.74f, 0.88f, 1.0f, 0.55f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha }
+            }
+        };
+        parent.AddChild(rain);
+        result.RainParticles = rain;
+    }
+
+    private static void BuildFarmBell(Node3D parent, Vector3 origin, DioramaResult result)
+    {
+        var bell = new Node3D { Name = "FarmBell", Position = origin, Scale = Vector3.One * ModelScale };
+        parent.AddChild(bell);
+        AddMatBox(bell, "BellPlinth", new Vector3(0, 0.08f, 0), new Vector3(1.1f, 0.16f, 0.7f), _stonePbr!);
+        AddMatBox(bell, "PostL", new Vector3(-0.38f, 0.78f, 0), new Vector3(0.11f, 1.32f, 0.11f), _oakDarkPbr!);
+        AddMatBox(bell, "PostR", new Vector3(0.38f, 0.78f, 0), new Vector3(0.11f, 1.32f, 0.11f), _oakDarkPbr!);
+        AddMatBox(bell, "Crossbeam", new Vector3(0, 1.44f, 0), new Vector3(1.05f, 0.12f, 0.16f), _oakPbr!);
+        bell.AddChild(new MeshInstance3D
+        {
+            Name = "BrassBell",
+            Position = new Vector3(0, 1.12f, 0),
+            Mesh = new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.22f, Height = 0.34f, RadialSegments = 16 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = WindowGlow, Metallic = 0.65f, Roughness = 0.28f }
+        });
+        RegisterActionSpot(parent, result, "farm_bell", "Bereket Çanı", origin, 2.8f, 3.6f, "🔔 Çan", WindowGlow);
     }
 
     private static void AddGabledRoof(

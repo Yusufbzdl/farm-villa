@@ -67,9 +67,12 @@ public partial class FarmValleyController : Node3D
     private double _pondFishingCooldown;
     private double _orchardHarvestCooldown;
     private double _dailyGiftCooldown;
+    private double _farmBellCooldown;
     private int _timeOfDayIndex = 2; // 0=Sabah, 1=Öğle, 2=Altın Saat, 3=Akşam
     private int _seasonIndex;
     private double _seasonTimer;
+    private int _weatherIndex; // 0=Güneşli, 1=Yağmurlu, 2=Esintili
+    private double _weatherTimer;
     private int _marketTick;
     private int _leaguePoints;
     private int _orderSequence = 4;
@@ -270,6 +273,36 @@ public partial class FarmValleyController : Node3D
             ApplySeasonAtmosphere();
             _hud.ShowToast($"Yeni Mevsim: {Seasons[_seasonIndex].Label}");
             RefreshHud();
+        }
+
+        if (!_capturePreviewMode)
+        {
+            _weatherTimer += delta;
+            if (_weatherTimer >= 95.0)
+            {
+                _weatherTimer = 0;
+                _weatherIndex = (_weatherIndex + 1) % 3;
+                if (_diorama.RainParticles is not null)
+                    _diorama.RainParticles.Emitting = (_weatherIndex == 1);
+                ApplySeasonAtmosphere();
+                var wToast = _weatherIndex switch
+                {
+                    1 => "Hava Durumu: 🌧️ Yağmurlu — Tarlalar doğal olarak sulanıyor!",
+                    2 => "Hava Durumu: 🍃 Serin Esintili",
+                    _ => "Hava Durumu: ☀️ Güneşli"
+                };
+                _hud.ShowToast(wToast);
+                RefreshHud();
+            }
+            if (_weatherIndex == 1)
+            {
+                for (var p = 0; p < _plots.Count; p++)
+                {
+                    var pl = _plots[p];
+                    if (pl.PlotRoot.Visible && pl.IsTilled)
+                        pl.Logic.WaterManually(delta * 3.5);
+                }
+            }
         }
 
         SimulateWorld(delta);
@@ -560,6 +593,13 @@ public partial class FarmValleyController : Node3D
 
         if (_orchardHarvestCooldown > 0) _orchardHarvestCooldown = Math.Max(0, _orchardHarvestCooldown - delta);
         if (_dailyGiftCooldown > 0) _dailyGiftCooldown = Math.Max(0, _dailyGiftCooldown - delta);
+        if (_farmBellCooldown > 0) _farmBellCooldown = Math.Max(0, _farmBellCooldown - delta);
+        if (_diorama.InteractivePins.TryGetValue("farm_bell", out var bellPin))
+        {
+            bellPin.Visible = _farmBellCooldown <= 0;
+            bellPin.Text = "🔔 Çan";
+            bellPin.Modulate = new Color("#FFE07A");
+        }
         _hud.UpdateDailyGiftButton(_dailyGiftCooldown <= 0, (int)Math.Ceiling(_dailyGiftCooldown));
         if (_diorama.InteractivePins.TryGetValue("orchard", out var orchardPin))
         {
@@ -1317,6 +1357,34 @@ public partial class FarmValleyController : Node3D
                 }, Enabled: _pierFishingCooldown <= 0));
                 break;
 
+            case "farm_bell":
+                status = _farmBellCooldown <= 0
+                    ? "Bereket Çanı çalmaya hazır! Hayvanları sevindir ve XP kazan."
+                    : $"Çan dinleniyor ({_farmBellCooldown:0} sn)";
+                actions.Add(new ContextualActionItem("🔔 Bereket Çanını Çal (+12 XP)", new Color("#C8962E"), () =>
+                {
+                    if (GuardReadOnlyVisit() || _farmBellCooldown > 0) return;
+                    void RingBell()
+                    {
+                        _farmBellCooldown = 90.0;
+                        foreach (var kv in _animals)
+                        {
+                            if (IsAnimalUnlocked(kv.Key))
+                                kv.Value.Clean();
+                        }
+                        _progression.AddGold(10);
+                        _progression.AddEarnedXp(12, _catalog.Levels);
+                        _audio.PlayWaterChime();
+                        _popups.Spawn(spot.WorldPos, "🔔 Bereket! (+10A, +12 XP)", new Color("#FFE07A"));
+                        _hud.ShowToast("Bereket Çanı çaldı! Tüm hayvanlar tertemiz ve mutlu!");
+                        HandleBuildingClick(spot);
+                        RefreshHud();
+                    }
+                    if (_capturePreviewMode) RingBell();
+                    else _farmer.WalkTo(spot.WorldPos, performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: RingBell);
+                }, Enabled: _farmBellCooldown <= 0));
+                break;
+
             case "fishing_pond":
                 status = _pondFishingCooldown <= 0
                     ? "Gölet sakin! Olta atıp gölet balığı yakalayabilirsin."
@@ -2010,12 +2078,15 @@ public partial class FarmValleyController : Node3D
     private void ApplySeasonAtmosphere()
     {
         if (_sunLight is null) return;
-        _sunLight.LightColor = Seasons[_seasonIndex].Key switch
+        var baseColor = Seasons[_seasonIndex].Key switch
         {
             "Summer" => new Color(1.02f, 0.98f, 0.89f),
             "Autumn" => new Color(1.03f, 0.91f, 0.76f),
             _ => new Color(0.99f, 0.99f, 0.92f)
         };
+        _sunLight.LightColor = _weatherIndex == 1
+            ? baseColor.Lerp(new Color(0.72f, 0.80f, 0.92f), 0.45f)
+            : baseColor;
     }
 
     private void OnSmartAnimalCare(string animalId)
@@ -2452,6 +2523,7 @@ public partial class FarmValleyController : Node3D
             .FirstOrDefault();
 
         var seasonKey = $"season.{Seasons[_seasonIndex].Key.ToLowerInvariant()}";
+        var weatherBadge = _weatherIndex switch { 1 => "🌧️", 2 => "🍃", _ => "☀️" };
         _hud.UpdateStats(
             _progression.Level,
             _progression.EarnedXp,
@@ -2462,7 +2534,7 @@ public partial class FarmValleyController : Node3D
             _backpack.Capacity,
             _warehouse.UsedSpace,
             _warehouse.Capacity,
-            LocalizationService.Get(seasonKey, _language),
+            $"{LocalizationService.Get(seasonKey, _language)} • {weatherBadge}",
             GetDynamicGoalHint());
 
         var unlockMap = _catalog.Crops.ToDictionary(kv => kv.Key, kv => kv.Value.UnlockLevel);
