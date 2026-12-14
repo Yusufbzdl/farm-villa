@@ -63,6 +63,11 @@ public static class GlbHelper
                     {
                         copy.AlbedoColor = new Color("#55963E");
                     }
+                    else if (matName.Contains("leaf") || matName.Contains("foliage") || matName.Contains("pine") || (resPath.Contains("tree_") && copy.AlbedoColor.R > 0.75f && copy.AlbedoColor.G > 0.75f))
+                    {
+                        copy.AlbedoColor = resPath.Contains("pine") ? new Color("#2D6B36") : new Color("#3E8E3A");
+                        copy.Roughness = 0.86f;
+                    }
                     else if (matName == "corn")
                     {
                         copy.AlbedoColor = new Color("#F2C43E");

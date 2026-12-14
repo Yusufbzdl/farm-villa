@@ -25,7 +25,7 @@ public partial class IsometricCameraRig : Node3D
     private readonly System.Collections.Generic.Dictionary<int, Vector2> _touchPoints = new();
     private float _lastPinchDistance;
     private Vector3 _targetPos;
-    private float _targetOrthoSize = 42.0f;
+    private float _targetOrthoSize = 36.0f;
 
     public override void _Ready()
     {
@@ -38,13 +38,12 @@ public partial class IsometricCameraRig : Node3D
             {
                 Name = "Camera3D",
                 Projection = Camera3D.ProjectionType.Orthogonal,
-                Size = 42.0f,
+                Size = 36.0f,
                 Near = 0.1f,
                 Far = 360.0f
             };
             AddChild(Camera);
-            Camera.Position = new Vector3(36, 36, 36);
-            Camera.LookAt(Vector3.Zero, Vector3.Up);
+            UpdateCameraTilt();
         }
         _targetOrthoSize = Camera.Size;
     }

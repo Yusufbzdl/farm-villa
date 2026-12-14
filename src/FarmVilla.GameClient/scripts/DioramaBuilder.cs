@@ -476,14 +476,7 @@ public static class DioramaBuilder
 
         result.FarmhouseRoofMatA = PbrMaterialFactory.Create("clay_roof", Terracotta, 0.48f, 0.78f, 1.1f);
         result.FarmhouseRoofMatB = PbrMaterialFactory.Create("clay_roof", TerracottaDark, 0.48f, 0.80f, 1.1f);
-        for (var row = 0; row < 3; row++)
-        {
-            var offset = row * 0.42f;
-            var y = 2.45f + row * 0.34f;
-            AddMatBox(house, $"TileRowL_{row}", new Vector3(-1.85f + offset, y, 0), new Vector3(1.18f, 0.16f, 4.45f), row % 2 == 0 ? result.FarmhouseRoofMatA : result.FarmhouseRoofMatB, rotZ: 28f);
-            AddMatBox(house, $"TileRowR_{row}", new Vector3(1.85f - offset, y, 0), new Vector3(1.18f, 0.16f, 4.45f), row % 2 == 0 ? result.FarmhouseRoofMatB : result.FarmhouseRoofMatA, rotZ: -28f);
-        }
-        AddMatBox(house, "RoofRidge", new Vector3(0, 3.45f, 0), new Vector3(0.32f, 0.26f, 4.55f), _oakDarkPbr!);
+        AddGabledRoof(house, "FarmRoof", 2.38f, 4.7f, 3.85f, 1.18f, 0.38f, result.FarmhouseRoofMatA, result.FarmhouseRoofMatB, _plasterPbr!, ridgeAlongX: false);
 
         AddMatBox(house, "Chimney", new Vector3(1.45f, 3.35f, -1.0f), new Vector3(0.68f, 1.8f, 0.68f), _stonePbr!);
         var smoke = new Node3D { Name = "ChimneySmoke", Position = new Vector3(1.45f, 4.45f, -1.0f) };
@@ -573,8 +566,7 @@ public static class DioramaBuilder
         AddMatBox(m, "Base", new Vector3(0, 0.3f, 0), new Vector3(7.4f, 0.6f, 4.8f), _stonePbr!);
         AddMatBox(m, "MainHall", new Vector3(0, 1.85f, 0), new Vector3(6.8f, 2.5f, 4.2f), _plasterPbr!);
         AddMatBox(m, "VerandaRoof", new Vector3(0, 1.75f, 2.55f), new Vector3(6.4f, 0.16f, 1.1f), _oakDarkPbr!);
-        AddMatBox(m, "MainRoofL", new Vector3(0, 3.55f, -1.2f), new Vector3(7.3f, 0.2f, 2.8f), _roofPbr!, rotX: 26f);
-        AddMatBox(m, "MainRoofR", new Vector3(0, 3.55f, 1.2f), new Vector3(7.3f, 0.2f, 2.8f), _roofDarkPbr!, rotX: -26f);
+        AddGabledRoof(m, "ManorRoof", 3.08f, 6.8f, 4.2f, 1.25f, 0.40f, _roofPbr!, _roofDarkPbr!, _plasterPbr!, ridgeAlongX: true);
         AddMatBox(m, "ManorTower", new Vector3(-2.6f, 2.8f, 0), new Vector3(2.2f, 3.6f, 2.2f), _stonePbr!);
         AddMatBox(m, "TowerCap", new Vector3(-2.6f, 4.85f, 0), new Vector3(2.5f, 0.55f, 2.5f), _roofPbr!);
         AddEmissiveBox(m, "HallGlow1", new Vector3(0.4f, 1.7f, 2.15f), new Vector3(0.9f, 1.1f, 0.08f), WindowGlow);
@@ -618,14 +610,7 @@ public static class DioramaBuilder
 
         var tealRoofA = PbrMaterialFactory.Create("clay_roof", TealRoof, 0.5f, 0.78f, 1.05f);
         var tealRoofB = PbrMaterialFactory.Create("clay_roof", TealRoofDark, 0.5f, 0.80f, 1.05f);
-        for (var r = 0; r < 3; r++)
-        {
-            var off = r * 0.34f;
-            var y = 2.15f + r * 0.28f;
-            AddMatBox(bakery, $"TealL_{r}", new Vector3(-1.32f + off, y, 0), new Vector3(0.95f, 0.15f, 3.15f), r % 2 == 0 ? tealRoofA : tealRoofB, rotZ: 30f);
-            AddMatBox(bakery, $"TealR_{r}", new Vector3(1.32f - off, y, 0), new Vector3(0.95f, 0.15f, 3.15f), r % 2 == 0 ? tealRoofB : tealRoofA, rotZ: -30f);
-        }
-        AddMatBox(bakery, "Ridge", new Vector3(0, 2.95f, 0), new Vector3(0.24f, 0.2f, 3.25f), _oakDarkPbr!);
+        AddGabledRoof(bakery, "BakeryRoof", 2.08f, 3.2f, 2.7f, 0.98f, 0.34f, tealRoofA, tealRoofB, _plasterPbr!, ridgeAlongX: false);
 
         AddMatBox(bakery, "OvenChimney", new Vector3(1.65f, 2.1f, -0.35f), new Vector3(0.75f, 2.8f, 0.75f), _stonePbr!);
         AddMatBox(bakery, "OvenDome", new Vector3(1.95f, 0.85f, 0.1f), new Vector3(1.1f, 1.1f, 1.2f), _stonePbr!);
@@ -687,8 +672,8 @@ public static class DioramaBuilder
         AddMatBox(barn, "Base", new Vector3(0, 0.18f, 0), new Vector3(4.2f, 0.36f, 3.4f), _stonePbr!);
         AddMatBox(barn, "Body", new Vector3(0, 1.28f, 0), new Vector3(3.8f, 1.9f, 3.0f), barnRedMat);
         AddMatBox(barn, "DoubleDoor", new Vector3(1.92f, 0.95f, 0), new Vector3(0.1f, 1.4f, 1.3f), _oakDarkPbr!);
-        AddMatBox(barn, "BarnRoofL", new Vector3(0, 2.55f, -0.95f), new Vector3(4.2f, 0.2f, 2.3f), _oakDarkPbr!, rotX: 26f);
-        AddMatBox(barn, "BarnRoofR", new Vector3(0, 2.55f, 0.95f), new Vector3(4.2f, 0.2f, 2.3f), _oakDarkPbr!, rotX: -26f);
+        var barnRoofMat = PbrMaterialFactory.Create("clay_roof", new Color("#6D442B"), 0.45f, 0.80f, 1.0f);
+        AddGabledRoof(barn, "BarnRoof", 2.22f, 3.8f, 3.0f, 0.96f, 0.34f, barnRoofMat, _oakDarkPbr!, barnRedMat, ridgeAlongX: true);
 
         GlbHelper.Spawn(barn, "res://assets/models/realistic/wooden_barrels_01/wooden_barrels_01.gltf", new Vector3(2.4f, 0.0f, 1.15f), Vector3.One * 0.95f);
         GlbHelper.Spawn(barn, "res://assets/models/realistic/wooden_crate_01/wooden_crate_01.gltf", new Vector3(2.4f, 0.0f, -1.05f), Vector3.One * 0.85f);
@@ -774,9 +759,10 @@ public static class DioramaBuilder
         parent.AddChild(mill);
 
         AddMatBox(mill, "StoneLower", new Vector3(-1.1f, 0.45f, 0), new Vector3(2.6f, 0.9f, 2.8f), _stonePbr!);
-        AddMatBox(mill, "MillHut", new Vector3(-1.1f, 1.55f, 0), new Vector3(2.4f, 1.4f, 2.6f), _plasterPbr!);
-        AddMatBox(mill, "MillRoofL", new Vector3(-1.1f, 2.55f, -0.75f), new Vector3(2.8f, 0.16f, 1.75f), _roofPbr!, rotX: 25f);
-        AddMatBox(mill, "MillRoofR", new Vector3(-1.1f, 2.55f, 0.75f), new Vector3(2.8f, 0.16f, 1.75f), _roofDarkPbr!, rotX: -25f);
+        var millHut = new Node3D { Name = "MillHutRoot", Position = new Vector3(-1.1f, 0, 0) };
+        mill.AddChild(millHut);
+        AddMatBox(millHut, "MillHut", new Vector3(0, 1.55f, 0), new Vector3(2.4f, 1.4f, 2.6f), _plasterPbr!);
+        AddGabledRoof(millHut, "MillRoof", 2.24f, 2.4f, 2.6f, 0.85f, 0.28f, _roofPbr!, _roofDarkPbr!, _plasterPbr!, ridgeAlongX: true);
 
         var wheel = new Node3D { Name = "WaterWheel", Position = new Vector3(0.55f, 0.88f, 0) };
         mill.AddChild(wheel);
@@ -1030,20 +1016,17 @@ public static class DioramaBuilder
 
         string[] treeModels =
         {
-            "res://assets/models/realistic/tree_small_02/tree_small_02.gltf",
-            "res://assets/models/nature/tree_pineTallA_detailed.glb",
             "res://assets/models/nature/tree_oak.glb",
-            "res://assets/models/nature/tree_detailed.glb"
+            "res://assets/models/nature/tree_pineTallA_detailed.glb",
+            "res://assets/models/nature/tree_detailed.glb",
+            "res://assets/models/nature/tree_pineRoundA.glb"
         };
         var treeRng = new Random(108);
         for (var i = 0; i < treePositions.Length; i++)
         {
             var modelPath = treeModels[i % treeModels.Length];
             var varScale = 0.85f + (float)treeRng.NextDouble() * 0.30f; // 85% - 115% scale variation
-            var baseScale = modelPath.Contains("tree_small_02") ? 1.05f : 2.35f;
-            var tree = GlbHelper.Spawn(parent, modelPath, ExpandPos(treePositions[i]), Vector3.One * (ModelScale * baseScale * varScale), rotYDeg: (float)treeRng.Next(0, 360), name: $"Tree_{i}");
-            if (tree is not null)
-                GlbHelper.ApplyWindSway(tree, 0.055f, leavesOnly: !modelPath.Contains("/nature/"));
+            GlbHelper.Spawn(parent, modelPath, ExpandPos(treePositions[i]), Vector3.One * (ModelScale * 2.35f * varScale), rotYDeg: (float)treeRng.Next(0, 360), name: $"Tree_{i}");
         }
 
         GlbHelper.Spawn(parent, "res://assets/models/realistic/tool_cart/tool_cart.gltf", ExpandPos(-11.8f, 0.0f, 3.6f), Vector3.One * (1.25f * ModelScale), rotYDeg: 35f);
@@ -1188,8 +1171,7 @@ public static class DioramaBuilder
                 GlbHelper.Spawn(parent, "res://assets/models/realistic/painted_wooden_bench/painted_wooden_bench.gltf", pos, Vector3.One * (0.85f * ModelScale));
                 break;
             case "tree":
-                var placedTree = GlbHelper.Spawn(parent, "res://assets/models/realistic/tree_small_02/tree_small_02.gltf", pos, Vector3.One * (0.95f * ModelScale), rotYDeg: (pos.X * 47f) % 360f);
-                if (placedTree is not null) GlbHelper.ApplyWindSway(placedTree, 0.055f);
+                GlbHelper.Spawn(parent, "res://assets/models/nature/tree_oak.glb", pos, Vector3.One * (2.2f * ModelScale), rotYDeg: (pos.X * 47f) % 360f);
                 break;
         }
     }
@@ -1201,8 +1183,8 @@ public static class DioramaBuilder
         parent.AddChild(dairy);
         AddMatBox(dairy, "Base", new Vector3(0, 0.15f, 0), new Vector3(3.0f, 0.3f, 2.6f), _stonePbr!);
         AddMatBox(dairy, "Body", new Vector3(0, 1.05f, 0), new Vector3(2.7f, 1.5f, 2.3f), _plasterPbr!);
-        AddMatBox(dairy, "RoofL", new Vector3(0, 2.02f, -0.65f), new Vector3(3.15f, 0.18f, 1.55f), PbrMaterialFactory.Create("clay_roof", CopperMatte, 0.5f), rotX: 22f);
-        AddMatBox(dairy, "RoofR", new Vector3(0, 2.02f, 0.65f), new Vector3(3.15f, 0.18f, 1.55f), PbrMaterialFactory.Create("clay_roof", CopperMatte, 0.5f), rotX: -22f);
+        var dairyRoof = PbrMaterialFactory.Create("clay_roof", CopperMatte, 0.5f);
+        AddGabledRoof(dairy, "DairyRoof", 1.80f, 2.7f, 2.3f, 0.75f, 0.28f, dairyRoof, dairyRoof, _plasterPbr!, ridgeAlongX: true);
         AddCylinder(dairy, "MilkChurn1", new Vector3(1.65f, 0.35f, 0.5f), 0.2f, 0.65f, StoneLight);
         AddCylinder(dairy, "MilkChurn2", new Vector3(1.65f, 0.35f, -0.2f), 0.2f, 0.65f, CopperMatte);
         RegisterActionSpot(parent, result, "dairy", "Mandıra", dairyPos, 4.4f, 5.6f, "🧀 Mandıra", new Color("#FFD27D"));
@@ -1212,7 +1194,7 @@ public static class DioramaBuilder
         var loom = new Node3D { Name = "LoomWorkshop", Position = loomPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(loom);
         AddMatBox(loom, "Deck", new Vector3(0, 0.1f, 0), new Vector3(3.0f, 0.2f, 2.4f), _oakPbr!);
-        AddMatBox(loom, "Roof", new Vector3(0, 1.65f, 0), new Vector3(3.1f, 0.20f, 2.5f), _roofPbr!);
+        AddGabledRoof(loom, "LoomRoof", 1.62f, 2.85f, 2.2f, 0.62f, 0.26f, _roofPbr!, _roofDarkPbr!, _oakPbr!, ridgeAlongX: true);
         foreach (var px in new[] { -1.35f, 1.35f })
         {
             AddMatBox(loom, $"PostL_{px}", new Vector3(px, 0.9f, -1.0f), new Vector3(0.14f, 1.5f, 0.14f), _oakDarkPbr!);
@@ -1227,7 +1209,9 @@ public static class DioramaBuilder
         parent.AddChild(jam);
         AddMatBox(jam, "Base", new Vector3(0, 0.15f, 0), new Vector3(3.0f, 0.3f, 2.6f), _stonePbr!);
         AddMatBox(jam, "Body", new Vector3(0, 1.05f, 0), new Vector3(2.7f, 1.5f, 2.3f), _plasterPbr!);
-        AddMatBox(jam, "Roof", new Vector3(0, 2.0f, 0), new Vector3(3.1f, 0.45f, 2.7f), PbrMaterialFactory.Create("clay_roof", new Color("#C43E59"), 0.5f));
+        var jamRoofA = PbrMaterialFactory.Create("clay_roof", new Color("#C43E59"), 0.5f);
+        var jamRoofB = PbrMaterialFactory.Create("clay_roof", new Color("#9C2F46"), 0.5f);
+        AddGabledRoof(jam, "JamRoof", 1.80f, 2.7f, 2.3f, 0.78f, 0.28f, jamRoofA, jamRoofB, _plasterPbr!, ridgeAlongX: true);
         AddCylinder(jam, "CopperPot", new Vector3(-1.65f, 0.42f, 0.4f), 0.34f, 0.6f, CopperMatte);
         GlbHelper.Spawn(jam, "res://assets/models/realistic/food_apple_01/food_apple_01.gltf", new Vector3(-1.65f, 0.35f, -0.5f), Vector3.One * 2.2f);
         RegisterActionSpot(parent, result, "jam_kitchen", "Reçel ve Sos Atölyesi", jamPos, 4.4f, 5.6f, "🍓 Reçel", new Color("#FFB0C4"));
@@ -1237,12 +1221,11 @@ public static class DioramaBuilder
     {
         foreach (var pos in new[] { new Vector3(13.0f, 0.76f, 15.2f), new Vector3(16.5f, 0.76f, 15.6f), new Vector3(20.0f, 0.76f, 15.8f) })
         {
-            var ot = GlbHelper.Spawn(parent, "res://assets/models/realistic/tree_small_02/tree_small_02.gltf", ExpandPos(pos), Vector3.One * (0.98f * ModelScale), rotYDeg: pos.X * 19f, name: $"OrchardTree_{pos.X:0}");
+            var ot = GlbHelper.Spawn(parent, "res://assets/models/nature/tree_detailed.glb", ExpandPos(pos), Vector3.One * (2.25f * ModelScale), rotYDeg: pos.X * 19f, name: $"OrchardTree_{pos.X:0}");
             if (ot is not null)
             {
-                GlbHelper.ApplyWindSway(ot, 0.045f);
-                AddSphere(ot, $"FruitA_{pos.X}_{pos.Z}", new Vector3(0.45f, 1.75f, 0.45f), 0.12f, Terracotta);
-                AddSphere(ot, $"FruitB_{pos.X}_{pos.Z}", new Vector3(-0.42f, 1.92f, 0.48f), 0.12f, new Color("#F2B830"));
+                AddSphere(ot, $"FruitA_{pos.X}_{pos.Z}", new Vector3(0.32f, 1.05f, 0.32f), 0.08f, Terracotta);
+                AddSphere(ot, $"FruitB_{pos.X}_{pos.Z}", new Vector3(-0.30f, 1.15f, 0.34f), 0.08f, new Color("#F2B830"));
             }
         }
         RegisterActionSpot(parent, result, "orchard", "Elma Bahçesi", ExpandPos(16.5f, 0.76f, 15.6f), 4.6f, 6.2f, "🍎 Elma", new Color("#FFB0C4"));
@@ -1254,8 +1237,7 @@ public static class DioramaBuilder
         AddCylinder(pond, "LilyPad1", new Vector3(-0.4f, 0.1f, 0.2f), 0.22f, 0.03f, ForestGreen);
         AddCylinder(pond, "LilyPad2", new Vector3(0.35f, 0.1f, -0.3f), 0.18f, 0.03f, MeadowGreen);
 
-        var cinar = GlbHelper.Spawn(parent, "res://assets/models/nature/tree_oak.glb", ExpandPos(-18.5f, 0, 7.2f), Vector3.One * (3.1f * ModelScale), rotYDeg: 25f, name: "GiantCinarTree");
-        if (cinar is not null) GlbHelper.ApplyWindSway(cinar, 0.045f, leavesOnly: false);
+        GlbHelper.Spawn(parent, "res://assets/models/nature/tree_oak.glb", ExpandPos(-18.5f, 0, 7.2f), Vector3.One * (3.1f * ModelScale), rotYDeg: 25f, name: "GiantCinarTree");
     }
 
     private static void BuildLivingButterflies(Node3D parent, DioramaResult result)
@@ -1292,6 +1274,66 @@ public static class DioramaBuilder
             },
             DrawPass1 = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 6, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(1.0f, 0.92f, 0.65f, 0.7f), EmissionEnabled = true, Emission = new Color("#FFE48F"), EmissionEnergyMultiplier = 0.9f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha } }
         });
+    }
+
+    private static void AddGabledRoof(
+        Node3D parent,
+        string name,
+        float eaveY,
+        float wallW,
+        float wallD,
+        float peakH,
+        float overhang,
+        Material roofMat,
+        Material roofDarkMat,
+        Material gableWallMat,
+        bool ridgeAlongX = true)
+    {
+        var grp = new Node3D { Name = name };
+        parent.AddChild(grp);
+
+        var halfSpan = (ridgeAlongX ? wallD : wallW) * 0.5f;
+        var halfLen = (ridgeAlongX ? wallW : wallD) * 0.5f;
+        var slopeAngleRad = Mathf.Atan2(peakH, halfSpan);
+        var slopeAngleDeg = Mathf.RadToDeg(slopeAngleRad);
+        var slopeHalfRun = halfSpan + overhang;
+        var slopeLen = slopeHalfRun / Mathf.Cos(slopeAngleRad);
+        var midY = eaveY + peakH * 0.5f - (overhang * 0.5f * Mathf.Tan(slopeAngleRad));
+        var midOffset = slopeHalfRun * 0.5f;
+        var fullLen = (halfLen + overhang) * 2.0f;
+
+        if (ridgeAlongX)
+        {
+            AddMatBox(grp, "SlopeN", new Vector3(0, midY, -midOffset), new Vector3(fullLen, 0.14f, slopeLen), roofMat, rotX: -slopeAngleDeg);
+            AddMatBox(grp, "SlopeS", new Vector3(0, midY, midOffset), new Vector3(fullLen, 0.14f, slopeLen), roofDarkMat, rotX: slopeAngleDeg);
+            AddMatBox(grp, "RidgeBeam", new Vector3(0, eaveY + peakH + 0.04f, 0), new Vector3(fullLen + 0.08f, 0.16f, 0.20f), _oakDarkPbr!);
+        }
+        else
+        {
+            AddMatBox(grp, "SlopeW", new Vector3(-midOffset, midY, 0), new Vector3(slopeLen, 0.14f, fullLen), roofMat, rotZ: slopeAngleDeg);
+            AddMatBox(grp, "SlopeE", new Vector3(midOffset, midY, 0), new Vector3(slopeLen, 0.14f, fullLen), roofDarkMat, rotZ: -slopeAngleDeg);
+            AddMatBox(grp, "RidgeBeam", new Vector3(0, eaveY + peakH + 0.04f, 0), new Vector3(0.20f, 0.16f, fullLen + 0.08f), _oakDarkPbr!);
+        }
+
+        // Exact watertight triangular gable walls
+        var dblGable = (Material)gableWallMat.Duplicate();
+        if (dblGable is StandardMaterial3D stdGable)
+            stdGable.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var endSign in new[] { -1f, 1f })
+        {
+            var endCoord = endSign * (halfLen - 0.03f);
+            var v0 = ridgeAlongX ? new Vector3(endCoord, eaveY, -halfSpan) : new Vector3(-halfSpan, eaveY, endCoord);
+            var v1 = ridgeAlongX ? new Vector3(endCoord, eaveY, halfSpan) : new Vector3(halfSpan, eaveY, endCoord);
+            var v2 = ridgeAlongX ? new Vector3(endCoord, eaveY + peakH, 0) : new Vector3(0, eaveY + peakH, endCoord);
+            var n = ridgeAlongX ? new Vector3(endSign, 0, 0) : new Vector3(0, 0, endSign);
+            st.SetUV(new Vector2(0, 0)); st.SetNormal(n); st.AddVertex(v0);
+            st.SetUV(new Vector2(1, 0)); st.SetNormal(n); st.AddVertex(v1);
+            st.SetUV(new Vector2(0.5f, 1)); st.SetNormal(n); st.AddVertex(v2);
+        }
+        grp.AddChild(new MeshInstance3D { Name = "Gables", Mesh = st.Commit(), MaterialOverride = dblGable });
     }
 
     private static MeshInstance3D AddMatBox(Node3D parent, string name, Vector3 pos, Vector3 size, Material mat, float rotX = 0, float rotY = 0, float rotZ = 0)

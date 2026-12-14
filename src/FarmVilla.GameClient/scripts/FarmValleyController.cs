@@ -65,6 +65,7 @@ public partial class FarmValleyController : Node3D
     private bool _resetPending;
     private double _pierFishingCooldown;
     private double _orchardHarvestCooldown;
+    private double _dailyGiftCooldown;
     private int _timeOfDayIndex = 2; // 0=Sabah, 1=Öğle, 2=Altın Saat, 3=Akşam
     private int _seasonIndex;
     private double _seasonTimer;
@@ -334,6 +335,7 @@ public partial class FarmValleyController : Node3D
         _hud.ToggleMuteRequested += OnToggleMute;
         _hud.ToggleLanguageRequested += OnToggleLanguage;
         _hud.CycleTimeOfDayRequested += OnCycleTimeOfDay;
+        _hud.DailyGiftRequested += OnClaimDailyGift;
         _hud.ResetSaveRequested += OnResetSave;
         _hud.ActionCardDismissed += () =>
         {
@@ -524,6 +526,8 @@ public partial class FarmValleyController : Node3D
         }
 
         if (_orchardHarvestCooldown > 0) _orchardHarvestCooldown = Math.Max(0, _orchardHarvestCooldown - delta);
+        if (_dailyGiftCooldown > 0) _dailyGiftCooldown = Math.Max(0, _dailyGiftCooldown - delta);
+        _hud.UpdateDailyGiftButton(_dailyGiftCooldown <= 0, (int)Math.Ceiling(_dailyGiftCooldown));
         if (_diorama.InteractivePins.TryGetValue("orchard", out var orchardPin))
         {
             var orchardOpen = _unlockedRegionIds.Contains("gunes_teraslari");
@@ -604,7 +608,7 @@ public partial class FarmValleyController : Node3D
 
     private void BuildInteractivePlots()
     {
-        var soilMatTemplate = PbrMaterialFactory.Create("farm_soil", new Color("#D4C2AA"), 0.85f, 0.94f, 1.0f, triplanar: false);
+        var soilMatTemplate = PbrMaterialFactory.Create("farm_soil", new Color("#D4C2AA"), 2.4f, 0.94f, 1.0f, triplanar: false);
         var frameMat = PbrMaterialFactory.Create("oak_planks", new Color("#A6774A"), 1.0f, 0.85f, 0.9f, triplanar: false);
 
         (float X, float Y, float Z, int Elev, string RegionId, bool StartConn, int ExtraTier)[] specs =
@@ -678,52 +682,51 @@ public partial class FarmValleyController : Node3D
             };
             AddChild(plotRoot);
 
-            // 3.0m x 3.0m soil bed (1.50f * 2.0 ModelScale = 3.0m) with stone & timber raised border
+            // 3.0m x 3.0m soil bed (1.50f * 2.0 ModelScale = 3.0m) with 4-piece raised stone & timber curb walls
             var stoneBorderMat = PbrMaterialFactory.Create("stone_wall", new Color("#B4AA98"), 0.5f, 0.9f, 0.7f, triplanar: false);
             plotRoot.AddChild(new MeshInstance3D
             {
                 Name = $"PlotStoneBase_{i}",
-                Position = new Vector3(0, 0.05f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(1.74f, 0.10f, 1.74f) },
+                Position = new Vector3(0, 0.04f, 0),
+                Mesh = new BoxMesh { Size = new Vector3(1.74f, 0.08f, 1.74f) },
                 MaterialOverride = stoneBorderMat
             });
-            plotRoot.AddChild(new MeshInstance3D
-            {
-                Name = $"PlotFrame_{i}",
-                Position = new Vector3(0, 0.11f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(1.64f, 0.16f, 1.64f) },
-                MaterialOverride = frameMat
-            });
+            // Raised timber curb walls framing recessed soil bed
+            plotRoot.AddChild(new MeshInstance3D { Name = $"CurbN_{i}", Position = new Vector3(0, 0.14f, -0.78f), Mesh = new BoxMesh { Size = new Vector3(1.66f, 0.16f, 0.10f) }, MaterialOverride = frameMat });
+            plotRoot.AddChild(new MeshInstance3D { Name = $"CurbS_{i}", Position = new Vector3(0, 0.14f,  0.78f), Mesh = new BoxMesh { Size = new Vector3(1.66f, 0.16f, 0.10f) }, MaterialOverride = frameMat });
+            plotRoot.AddChild(new MeshInstance3D { Name = $"CurbW_{i}", Position = new Vector3(-0.78f, 0.14f, 0), Mesh = new BoxMesh { Size = new Vector3(0.10f, 0.16f, 1.46f) }, MaterialOverride = frameMat });
+            plotRoot.AddChild(new MeshInstance3D { Name = $"CurbE_{i}", Position = new Vector3( 0.78f, 0.14f, 0), Mesh = new BoxMesh { Size = new Vector3(0.10f, 0.16f, 1.46f) }, MaterialOverride = frameMat });
 
             var soilMat = (StandardMaterial3D)soilMatTemplate.Duplicate();
             var soilMesh = new MeshInstance3D
             {
                 Name = $"PlotSoil_{i}",
-                Position = new Vector3(0, 0.16f, 0),
-                Mesh = new BoxMesh { Size = new Vector3(1.50f, 0.14f, 1.50f) },
+                Position = new Vector3(0, 0.12f, 0),
+                Mesh = new BoxMesh { Size = new Vector3(1.48f, 0.10f, 1.48f) },
                 MaterialOverride = soilMat
             };
             plotRoot.AddChild(soilMesh);
 
             var furrowGroup = new Node3D { Name = $"Furrows_{i}", Visible = false };
             plotRoot.AddChild(furrowGroup);
-            foreach (var rz in new[] { -0.42f, 0f, 0.42f })
+            foreach (var rz in new[] { -0.44f, 0f, 0.44f })
             {
                 furrowGroup.AddChild(new MeshInstance3D
                 {
                     Name = $"Ridge_{i}_{rz:0.0}",
-                    Position = new Vector3(0, 0.24f, rz),
-                    Mesh = new BoxMesh { Size = new Vector3(1.38f, 0.05f, 0.22f) },
+                    Position = new Vector3(0, 0.18f, rz),
+                    RotationDegrees = new Vector3(0, 0, 90),
+                    Mesh = new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.11f, Height = 1.38f, RadialSegments = 12 },
                     MaterialOverride = soilMat
                 });
             }
 
-            var waterDotMat = new StandardMaterial3D { AlbedoColor = new Color("#1AAAD4"), Roughness = 0.25f };
+            var waterDotMat = new StandardMaterial3D { AlbedoColor = new Color("#1AAAD4"), Roughness = 0.28f };
             plotRoot.AddChild(new MeshInstance3D
             {
-                Name = $"WaterGem_{i}",
-                Position = new Vector3(-0.75f, 0.26f, -0.75f),
-                Mesh = new SphereMesh { Radius = 0.09f, Height = 0.18f },
+                Name = $"WaterValve_{i}",
+                Position = new Vector3(-0.74f, 0.23f, -0.74f),
+                Mesh = new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.08f, Height = 0.08f, RadialSegments = 12 },
                 MaterialOverride = waterDotMat
             });
 
@@ -2259,6 +2262,19 @@ public partial class FarmValleyController : Node3D
             _hud.UpdateTimeOfDayLabel(label);
             _hud.ShowToast($"Günün Saati: {label}");
         }
+    }
+
+    private void OnClaimDailyGift()
+    {
+        if (GuardReadOnlyVisit() || _dailyGiftCooldown > 0) return;
+        _dailyGiftCooldown = 120.0;
+        _progression.AddGold(35);
+        _progression.AddDiamonds(1);
+        _warehouse.TryAddAll("compost_standard", 1);
+        _audio.PlayLevelUpChime();
+        _popups.Spawn(_farmer.Position + new Vector3(0, 2.2f, 0), "🎁 +35A +1E +Kompost!", new Color("#FFD76E"));
+        _hud.ShowToast("Hediye Sandığı: +35 Altın, +1 Elmas, +1 Kompost!");
+        RefreshHud();
     }
 
     private void OnResetSave()

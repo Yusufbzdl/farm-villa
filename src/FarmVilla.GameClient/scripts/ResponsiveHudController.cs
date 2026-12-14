@@ -54,6 +54,7 @@ public partial class ResponsiveHudController : CanvasLayer
     public event Action? ToggleMuteRequested;
     public event Action? ToggleLanguageRequested;
     public event Action? CycleTimeOfDayRequested;
+    public event Action? DailyGiftRequested;
     public event Action? ResetSaveRequested;
     public event Action? ActionCardDismissed;
 
@@ -66,6 +67,8 @@ public partial class ResponsiveHudController : CanvasLayer
     private PanelContainer _topLeftPanel = null!;
     private PanelContainer _topRightPanel = null!;
     private PanelContainer _dockPanel = null!;
+    private PanelContainer _quickStripPanel = null!;
+    private Button _dailyGiftBtn = null!;
     private PanelContainer _seedRibbonPanel = null!;
     private PanelContainer _actionBubble = null!;
     private Label _bubbleTitleLabel = null!;
@@ -307,6 +310,13 @@ public partial class ResponsiveHudController : CanvasLayer
             _timeOfDayBtn.Text = label;
     }
 
+    public void UpdateDailyGiftButton(bool ready, int remainingSeconds)
+    {
+        if (_dailyGiftBtn is null) return;
+        _dailyGiftBtn.Disabled = !ready;
+        _dailyGiftBtn.Text = ready ? "🎁 Hediye!" : $"🎁 {remainingSeconds}s";
+    }
+
     public void UpdateStats(int level, int xp, int nextLevelXp, int gold, int diamonds, int backpackUsed, int backpackCap, int warehouseUsed, int warehouseCap, string seasonName, string goalText)
     {
         var xpDenom = Math.Max(1, nextLevelXp);
@@ -505,11 +515,24 @@ public partial class ResponsiveHudController : CanvasLayer
             seedHbox.AddChild(sb);
         }
 
+        // 4c. Mobile Quick-Action Thumb Strip (Batch Water, Batch Harvest, Daily Gift)
+        _quickStripPanel = CreatePillPanel(GlassHudBg, GoldTrim, 12, 6);
+        root.AddChild(_quickStripPanel);
+        var qHbox = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        qHbox.AddThemeConstantOverride("separation", 5);
+        _quickStripPanel.AddChild(qHbox);
+        AddExpandedAction(qHbox, "💧 Sula", new Color("#2694B8"), 28, () => BatchWaterRequested?.Invoke());
+        AddExpandedAction(qHbox, "★ Hasat", ForestBadge, 28, () => BatchHarvestRequested?.Invoke());
+        _dailyGiftBtn = CreateActionButton("🎁 Hediye!", new Color("#C85A32"), 28, 11);
+        _dailyGiftBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _dailyGiftBtn.Pressed += () => DailyGiftRequested?.Invoke();
+        qHbox.AddChild(_dailyGiftBtn);
+
         // 5. Pinned Compact Bottom Dock (Tools + 3 Global Menus)
         _dockPanel = CreatePillPanel(DockGlassBg, GoldTrim, 14, 8);
         root.AddChild(_dockPanel);
         var dockVBox = new VBoxContainer();
-        dockVBox.AddThemeConstantOverride("separation", 4);
+        dockVBox.AddThemeConstantOverride("separation", 5);
         _dockPanel.AddChild(dockVBox);
 
         var toolsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -528,7 +551,7 @@ public partial class ResponsiveHudController : CanvasLayer
         for (var i = 0; i < tools.Length; i++)
         {
             var entry = tools[i];
-            var btn = new Button { Text = entry.Title, CustomMinimumSize = new Vector2(62, 28), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ToggleMode = true };
+            var btn = new Button { Text = entry.Title, CustomMinimumSize = new Vector2(62, 34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ToggleMode = true };
             btn.AddThemeFontSizeOverride("font_size", 11);
             btn.AddThemeStyleboxOverride("normal", normalToolStyle);
             btn.AddThemeStyleboxOverride("hover", MakeFlatStyle(WalnutBtn.Lightened(0.1f), GoldTrim, 1, 8));
@@ -846,17 +869,26 @@ public partial class ResponsiveHudController : CanvasLayer
 
         if (isPortrait)
         {
+            _quickStripPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+            _quickStripPanel.OffsetLeft = 8;
+            _quickStripPanel.OffsetRight = -8;
+            _quickStripPanel.OffsetTop = 62 + _safeTopOffset;
+            _quickStripPanel.OffsetBottom = 98 + _safeTopOffset;
+
+            _toastPanel.OffsetTop = 104 + _safeTopOffset;
+            _toastPanel.OffsetBottom = 132 + _safeTopOffset;
+
             _dockPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
             _dockPanel.OffsetLeft = 8;
             _dockPanel.OffsetRight = -8;
-            _dockPanel.OffsetTop = -76 - _safeBottomOffset;
+            _dockPanel.OffsetTop = -84 - _safeBottomOffset;
             _dockPanel.OffsetBottom = -6 - _safeBottomOffset;
 
             _seedRibbonPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
             _seedRibbonPanel.OffsetLeft = 8;
             _seedRibbonPanel.OffsetRight = -8;
-            _seedRibbonPanel.OffsetTop = -114 - _safeBottomOffset;
-            _seedRibbonPanel.OffsetBottom = -80 - _safeBottomOffset;
+            _seedRibbonPanel.OffsetTop = -122 - _safeBottomOffset;
+            _seedRibbonPanel.OffsetBottom = -88 - _safeBottomOffset;
 
             _actionBubble.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
             _actionBubble.OffsetLeft = 10;
@@ -868,21 +900,30 @@ public partial class ResponsiveHudController : CanvasLayer
             _modalPanel.OffsetLeft = 10;
             _modalPanel.OffsetRight = -10;
             _modalPanel.OffsetTop = -Math.Clamp(size.Y * 0.43f, 260, 390) - _safeBottomOffset;
-            _modalPanel.OffsetBottom = -82 - _safeBottomOffset;
+            _modalPanel.OffsetBottom = -90 - _safeBottomOffset;
         }
         else
         {
+            _quickStripPanel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+            _quickStripPanel.OffsetLeft = -155;
+            _quickStripPanel.OffsetRight = 155;
+            _quickStripPanel.OffsetTop = 8 + _safeTopOffset;
+            _quickStripPanel.OffsetBottom = 46 + _safeTopOffset;
+
+            _toastPanel.OffsetTop = 54 + _safeTopOffset;
+            _toastPanel.OffsetBottom = 82 + _safeTopOffset;
+
             _dockPanel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
             _dockPanel.OffsetLeft = -210;
             _dockPanel.OffsetRight = 210;
-            _dockPanel.OffsetTop = -78 - _safeBottomOffset;
+            _dockPanel.OffsetTop = -84 - _safeBottomOffset;
             _dockPanel.OffsetBottom = -8 - _safeBottomOffset;
 
             _seedRibbonPanel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
             _seedRibbonPanel.OffsetLeft = -210;
             _seedRibbonPanel.OffsetRight = 210;
-            _seedRibbonPanel.OffsetTop = -116 - _safeBottomOffset;
-            _seedRibbonPanel.OffsetBottom = -82 - _safeBottomOffset;
+            _seedRibbonPanel.OffsetTop = -122 - _safeBottomOffset;
+            _seedRibbonPanel.OffsetBottom = -88 - _safeBottomOffset;
 
             _actionBubble.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
             _actionBubble.OffsetLeft = -210;
