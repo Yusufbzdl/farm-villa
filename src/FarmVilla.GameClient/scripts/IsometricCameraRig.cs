@@ -186,10 +186,11 @@ public partial class IsometricCameraRig : Node3D
     {
         if (Camera is null) return;
         var zoomT = Mathf.Clamp((Camera.Size - MinOrthoSize) / Math.Max(1f, MaxOrthoSize - MinOrthoSize), 0f, 1f);
-        var camY = Mathf.Lerp(24.0f, 38.0f, zoomT);
+        var camY = Mathf.Lerp(26.0f, 38.0f, zoomT);
         var camXZ = Mathf.Lerp(38.0f, 35.0f, zoomT);
-        Camera.Position = new Vector3(camXZ, camY, camXZ);
-        Camera.LookAt(Vector3.Zero, Vector3.Up);
+        var localPos = new Vector3(camXZ, camY, camXZ);
+        // Use pure local-space Basis.LookingAt so panning away from world (0,0,0) never rotates the map on zoom
+        Camera.Transform = new Transform3D(Basis.LookingAt(-localPos, Vector3.Up), localPos);
     }
 
     private void SetOrthoSize(float size)
