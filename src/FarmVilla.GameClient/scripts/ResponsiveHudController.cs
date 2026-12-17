@@ -931,9 +931,9 @@ public partial class ResponsiveHudController : CanvasLayer
             UpdateBubblePosition();
 
             _modalPanel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-            _modalPanel.OffsetLeft = -230;
-            _modalPanel.OffsetRight = 230;
-            _modalPanel.OffsetTop = -380 - _safeBottomOffset;
+            _modalPanel.OffsetLeft = -240;
+            _modalPanel.OffsetRight = 240;
+            _modalPanel.OffsetTop = -Math.Clamp(size.Y * 0.62f, 240, 360) - _safeBottomOffset;
             _modalPanel.OffsetBottom = -86 - _safeBottomOffset;
         }
     }
