@@ -103,16 +103,21 @@ public sealed class CropPlot
         if (ActiveCrop is not null && !IsReadyToHarvest)
         {
             // Moisture decays over time
-            var drain = (ActiveCrop.WaterConsumptionPerMinute / 60.0) * deltaSeconds;
+            var drainPerSecond = Math.Max(0, ActiveCrop.WaterConsumptionPerMinute / 60.0);
+            var drain = drainPerSecond * deltaSeconds;
             if (Moisture > 0)
             {
+                var moistureAtStart = Moisture;
+                var wateredSeconds = drainPerSecond > 0
+                    ? Math.Min(deltaSeconds, moistureAtStart / drainPerSecond)
+                    : deltaSeconds;
                 var seasonMultiplier = (currentSeason is not null && ActiveCrop.PreferredSeasons.Contains(currentSeason, StringComparer.OrdinalIgnoreCase))
                     ? 1.15
                     : 1.0;
 
                 GrowthElapsedSeconds = Math.Min(
                     EffectiveGrowthDurationSeconds,
-                    GrowthElapsedSeconds + deltaSeconds * seasonMultiplier);
+                    GrowthElapsedSeconds + wateredSeconds * seasonMultiplier);
 
                 Moisture = Math.Max(0, Moisture - drain);
             }

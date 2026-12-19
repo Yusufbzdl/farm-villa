@@ -56,6 +56,8 @@ public partial class FarmValleyController : Node3D
     private WorldPopupManager _popups = null!;
     private DirectionalLight3D? _sunLight;
     private int _selectedPlotIndex = -1;
+    private PlotVisual? _lastBubblePlot;
+    private string? _lastBubbleSignature;
     private string _selectedCropId = "carrot";
     private string _activeRoofTheme = "terracotta";
     private int _farmhouseLevel = 1;
@@ -1084,7 +1086,14 @@ public partial class FarmValleyController : Node3D
             }, Enabled: _progression.Gold >= 25));
         }
 
-        _hud.ShowContextualActions($"Tarla: {cropName}", status, actions);
+        var title = $"Tarla: {cropName}";
+        var signature = $"{title}|{status}|{string.Join('|', actions.Select(action => $"{action.Label}:{action.Enabled}:{action.Color.ToHtml()}"))}";
+        if (_hud.IsBubbleOpen && ReferenceEquals(_lastBubblePlot, plot) && _lastBubbleSignature == signature)
+            return;
+
+        _lastBubblePlot = plot;
+        _lastBubbleSignature = signature;
+        _hud.ShowContextualActions(title, status, actions);
     }
 
     private void UpdateSelectionRings()
@@ -1610,13 +1619,21 @@ public partial class FarmValleyController : Node3D
             _hud.ShowToast($"{crop.DisplayName} Sv.{crop.UnlockLevel} ile açılır.");
             return;
         }
-        if (!_progression.TrySpendGold(crop.SeedCostGold))
-        {
-            _hud.ShowToast($"{crop.DisplayName} için {crop.SeedCostGold} Altın gerekir.");
-            return;
-        }
         void ExecutePlant()
         {
+            // The farmer can be redirected while walking; charge only when planting succeeds.
+            if (!plot.IsTilled || plot.Logic.ActiveCrop is not null || _progression.Level < crop.UnlockLevel)
+            {
+                OpenPlotActionBubble(plot);
+                RefreshHud();
+                return;
+            }
+            if (!_progression.TrySpendGold(crop.SeedCostGold))
+            {
+                _hud.ShowToast($"{crop.DisplayName} için {crop.SeedCostGold} Altın gerekir.");
+                OpenPlotActionBubble(plot);
+                return;
+            }
             if (plot.Logic.TryPlant(crop))
             {
                 _audio.PlayPlantChime();

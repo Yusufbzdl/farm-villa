@@ -13,6 +13,7 @@ public partial class IsometricCameraRig : Node3D
     [Export] public float MinOrthoSize { get; set; } = 14.0f;
     [Export] public float MaxOrthoSize { get; set; } = 96.0f;
     [Export] public float ZoomStep { get; set; } = 3.2f;
+    [Export] public float DragSensitivity { get; set; } = 1.0f;
     [Export] public Vector2 BoundsMin { get; set; } = new(-120, -110);
     [Export] public Vector2 BoundsMax { get; set; } = new(120, 110);
 
@@ -59,7 +60,8 @@ public partial class IsometricCameraRig : Node3D
 
         if (inputDir != Vector2.Zero)
         {
-            MoveIso(inputDir.Normalized() * PanSpeed * dt);
+            var zoomScaledSpeed = PanSpeed * Mathf.Clamp(_targetOrthoSize / 36.0f, 0.65f, 2.6f);
+            MoveIso(inputDir.Normalized() * zoomScaledSpeed * dt);
         }
 
         // Smooth damped motion, zoom & subtle horizon tilt on close-up
@@ -95,7 +97,7 @@ public partial class IsometricCameraRig : Node3D
 
             case InputEventMouseMotion mm when _isDragging:
                 var scale = Camera.Size / 680.0f;
-                MoveIso(new Vector2(-mm.Relative.X, -mm.Relative.Y) * scale * 1.25f);
+                MoveIso(new Vector2(-mm.Relative.X, -mm.Relative.Y) * scale * DragSensitivity * 1.25f);
                 break;
 
             case InputEventScreenTouch st:
@@ -130,7 +132,7 @@ public partial class IsometricCameraRig : Node3D
                         break;
                     _touchMoved = true;
                     var touchScale = Camera.Size / 680.0f;
-                    MoveIso(new Vector2(-sd.Relative.X, -sd.Relative.Y) * touchScale);
+                    MoveIso(new Vector2(-sd.Relative.X, -sd.Relative.Y) * touchScale * DragSensitivity);
                 }
                 else if (_touchPoints.Count == 2)
                 {

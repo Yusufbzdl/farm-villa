@@ -10,8 +10,14 @@ public static class MarketPriceService
 {
     public static double GetDemandMultiplier(string itemId, string season, int rotationTick)
     {
-        var hash = Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode($"{itemId}:{season}:{rotationTick}"));
-        var step = hash % 10; // 0..9
+        // StringComparer.GetHashCode is intentionally randomized between processes. A
+        // save loaded in another session could therefore show different market prices
+        // for the same rotation. Use a small stable, case-insensitive hash instead.
+        var hash = 2166136261u;
+        AddToHash(itemId, ref hash);
+        AddToHash(season, ref hash);
+        AddToHash(rotationTick.ToString(System.Globalization.CultureInfo.InvariantCulture), ref hash);
+        var step = (int)(hash % 10); // 0..9
         return step switch
         {
             0 => 0.85,
@@ -27,5 +33,18 @@ public static class MarketPriceService
     {
         var mult = GetDemandMultiplier(item.Id, season, rotationTick);
         return Math.Max(1, (int)Math.Round(item.BaseSellGold * mult));
+    }
+
+    private static void AddToHash(string value, ref uint hash)
+    {
+        foreach (var character in value)
+        {
+            hash ^= char.ToUpperInvariant(character);
+            hash *= 16777619u;
+        }
+
+        // Keep field boundaries distinct without relying on separator characters in IDs.
+        hash ^= 0xFFu;
+        hash *= 16777619u;
     }
 }

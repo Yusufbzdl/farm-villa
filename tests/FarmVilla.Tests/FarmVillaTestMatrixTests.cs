@@ -103,6 +103,29 @@ public class FarmVillaTestMatrixTests
     }
 
     [Fact]
+    public void CropGrowth_StopsAtTheMomentMoistureRunsOut()
+    {
+        var crop = new CropDefinition
+        {
+            Id = "wheat",
+            DisplayName = "Buğday",
+            HarvestItemId = "wheat",
+            Rhythm = CropRhythm.ShortMedium,
+            GrowthDurationSeconds = 100,
+            WaterConsumptionPerMinute = 60,
+            HarvestQuantity = 1
+        };
+        var plot = new CropPlot { Id = "drying_plot" };
+        plot.TryPlant(crop);
+        plot.WaterManually(5);
+
+        plot.Tick(10);
+
+        Assert.Equal(5, plot.GrowthElapsedSeconds);
+        Assert.Equal(0, plot.Moisture);
+    }
+
+    [Fact]
     public void ProductionOutput_WhenWarehouseFull_PausesSafelyAndPreservesOutput()
     {
         var warehouse = new Warehouse(capacity: 2);
@@ -538,6 +561,16 @@ public class FarmVillaTestMatrixTests
 
         var fv = LeaderboardService.CalculateFarmValue(100, 2, 3, 5, 4, true);
         Assert.Equal(100 + 240 + 450 + 400 + 140 + 100, fv);
+    }
+
+    [Fact]
+    public void MarketDemand_IsStableAcrossCallsAndCaseInsensitive()
+    {
+        var lowerCase = MarketPriceService.GetDemandMultiplier("wheat", "spring", 7);
+        var separatelyAllocated = MarketPriceService.GetDemandMultiplier(new string("WHEAT"), new string("SPRING"), 7);
+
+        Assert.Equal(lowerCase, separatelyAllocated);
+        Assert.InRange(lowerCase, 0.85, 1.30);
     }
 
     [Fact]
