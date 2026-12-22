@@ -72,6 +72,7 @@ public partial class FeatureHubOverlay : CanvasLayer
     public event Action<string>? StartMoveBuildingRequested;
     public event Action? CancelMoveBuildingRequested;
     public event Action? ExitVisitRequested;
+    public event Action? OverlayOpened;
     public event Action? OverlayClosed;
 
     public bool IsOpen => _panel.Visible;
@@ -79,7 +80,6 @@ public partial class FeatureHubOverlay : CanvasLayer
     private PanelContainer _panel = null!;
     private Label _titleLabel = null!;
     private VBoxContainer _contentBox = null!;
-    private readonly Button[] _tabButtons = new Button[6];
     private FeatureTab _activeTab = FeatureTab.Profile;
     private FeatureHubSnapshot? _lastSnapshot;
 
@@ -112,6 +112,7 @@ public partial class FeatureHubOverlay : CanvasLayer
         _lastSnapshot = snapshot;
         _activeTab = tab;
         _panel.Visible = true;
+        OverlayOpened?.Invoke();
         RenderActiveTab();
     }
 
@@ -175,34 +176,8 @@ public partial class FeatureHubOverlay : CanvasLayer
         closeBtn.Pressed += Close;
         header.AddChild(closeBtn);
 
-        // Tab strip
-        var tabs = new HBoxContainer();
-        tabs.AddThemeConstantOverride("separation", 4);
-        outer.AddChild(tabs);
-
-        (FeatureTab Tab, string Title)[] tabDefs =
-        {
-            (FeatureTab.Profile, "👤 Profil"),
-            (FeatureTab.Store, "🛍 Mağaza"),
-            (FeatureTab.Quests, "📋 Görevler"),
-            (FeatureTab.Social, "👥 Sosyal"),
-            (FeatureTab.Islands, "☁ Adalar"),
-            (FeatureTab.MoveBuildings, "↔ Yapı Taşı")
-        };
-        for (var i = 0; i < tabDefs.Length; i++)
-        {
-            var td = tabDefs[i];
-            var tb = MakeBtn(td.Title, new Color("#E5D8C2"), 28, 11);
-            tb.AddThemeColorOverride("font_color", Ink);
-            tb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            tb.Pressed += () =>
-            {
-                _activeTab = td.Tab;
-                RenderActiveTab();
-            };
-            _tabButtons[i] = tb;
-            tabs.AddChild(tb);
-        }
+        // Note: Each feature (Profil, Mağaza, Görevler, Sosyal, Adalar, Yapı Taşı) now opens as its own
+        // clean standalone window directly from the main screen HUD buttons — nothing crammed inside Profil!
 
         // Scrollable content area
         var scroll = new ScrollContainer
@@ -256,13 +231,6 @@ public partial class FeatureHubOverlay : CanvasLayer
         if (_lastSnapshot is null) return;
         foreach (var child in _contentBox.GetChildren())
             child.QueueFree();
-
-        for (var i = 0; i < _tabButtons.Length; i++)
-        {
-            var sel = i == (int)_activeTab;
-            _tabButtons[i].AddThemeStyleboxOverride("normal", MakeStyle(sel ? Forest : new Color("#E5D8C2"), sel ? TrimGold : new Color("#C2B196"), sel ? 2 : 1, 8));
-            _tabButtons[i].AddThemeColorOverride("font_color", sel ? Colors.White : Ink);
-        }
 
         _titleLabel.Text = _activeTab switch
         {
@@ -512,10 +480,15 @@ public partial class FeatureHubOverlay : CanvasLayer
             }
             else
             {
-                var uBtn = MakeBtn($"Satın Al ({isl.UnlockGold}A veya {isl.UnlockDiamonds}E)", Berry, 28, 10);
-                uBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-                uBtn.Pressed += () => IslandUnlockRequested?.Invoke(iid);
-                row.AddChild(uBtn);
+                var gBtn = MakeBtn($"🪙 {isl.UnlockGold}A ile Aç", Forest, 28, 10);
+                gBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                gBtn.Pressed += () => IslandUnlockRequested?.Invoke($"{iid}|gold");
+                row.AddChild(gBtn);
+
+                var dBtn = MakeBtn($"💎 {isl.UnlockDiamonds}E ile Aç", Berry, 28, 10);
+                dBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                dBtn.Pressed += () => IslandUnlockRequested?.Invoke($"{iid}|diamond");
+                row.AddChild(dBtn);
             }
             vb.AddChild(row);
             _contentBox.AddChild(card);

@@ -70,8 +70,22 @@ public partial class FarmValleyController
 
         _hud.ProfileRequested += () => OpenFeatureTab(FeatureTab.Profile);
         _hud.StoreRequested += () => OpenFeatureTab(FeatureTab.Store);
+        _hud.QuestsRequested += () => OpenFeatureTab(FeatureTab.Quests);
+        _hud.SocialRequested += () => OpenFeatureTab(FeatureTab.Social);
+        _hud.IslandsRequested += () => OpenFeatureTab(FeatureTab.Islands);
+        _hud.MoveModeRequested += () => OpenFeatureTab(FeatureTab.MoveBuildings);
+        _hud.ModalOpened += () => _featureHub.Close();
+        _featureHub.OverlayOpened += () =>
+        {
+            _hud.CloseAllPopups();
+            _hud.SetSideShortcutsVisible(false);
+        };
 
-        _featureHub.OverlayClosed += () => _cameraRig.InputBlocked = _hud.IsModalOpen || _fishingView.IsActive;
+        _featureHub.OverlayClosed += () =>
+        {
+            _cameraRig.InputBlocked = _hud.IsModalOpen || _fishingView.IsActive;
+            _hud.SetSideShortcutsVisible(true);
+        };
         _featureHub.PlayerNameChanged += OnPlayerNameChanged;
         _featureHub.WardrobeItemClicked += OnWardrobeItemClicked;
         _featureHub.DiamondPackPurchaseRequested += OnDiamondPackPurchaseRequested;
@@ -246,6 +260,34 @@ public partial class FarmValleyController
         _featureHub.SetMoveModeBanner(false);
     }
 
+    private static string ResolveHotspotIdForBuilding(string buildingId) => buildingId switch
+    {
+        "chicken_coop" => "chicken",
+        "cow_barn" => "cow",
+        "sheep_pen" => "sheep",
+        "pig_pen" => "pig",
+        _ => buildingId
+    };
+
+    private void RelocateBuildingAndLinks(string buildingId, Node3D node, Vector3 targetPos)
+    {
+        var delta = targetPos - node.Position;
+        node.Position = targetPos;
+        var hotspotId = ResolveHotspotIdForBuilding(buildingId);
+        for (var i = 0; i < _diorama.Hotspots.Count; i++)
+        {
+            var hs = _diorama.Hotspots[i];
+            if (hs.Id.Equals(hotspotId, StringComparison.OrdinalIgnoreCase))
+            {
+                _diorama.Hotspots[i] = hs with { WorldPos = targetPos, PinPos = hs.PinPos + delta };
+                if (_diorama.InteractivePins.TryGetValue(hs.Id, out var pin))
+                    pin.GlobalPosition += delta;
+            }
+        }
+        if (_diorama.AnimalHomePositions.ContainsKey(hotspotId))
+            _diorama.AnimalHomePositions[hotspotId] = targetPos;
+    }
+
     private bool TryHandleMoveBuildingClick(Vector2 screenPos)
     {
         if (_movingBuildingId is null) return false;
@@ -283,25 +325,8 @@ public partial class FarmValleyController
         if (_diorama.MovableBuildings.TryGetValue(_movingBuildingId, out var node))
         {
             var newPos = new Vector3(hit.X, node.Position.Y, hit.Z);
-            var delta = newPos - node.Position;
-            node.Position = newPos;
+            RelocateBuildingAndLinks(_movingBuildingId, node, newPos);
             _movedBuildingPositions[_movingBuildingId] = new SavedVector3 { X = newPos.X, Y = newPos.Y, Z = newPos.Z };
-
-            // Shift associated ActionSpot hotspot & overhead pin together
-            for (var i = 0; i < _diorama.Hotspots.Count; i++)
-            {
-                var hs = _diorama.Hotspots[i];
-                if (hs.Id.Equals(_movingBuildingId, StringComparison.OrdinalIgnoreCase)
-                    || (_movingBuildingId == "chicken_coop" && hs.Id == "chicken")
-                    || (_movingBuildingId == "cow_barn" && hs.Id == "cow")
-                    || (_movingBuildingId == "sheep_pen" && hs.Id == "sheep")
-                    || (_movingBuildingId == "pig_pen" && hs.Id == "pig"))
-                {
-                    _diorama.Hotspots[i] = hs with { WorldPos = newPos, PinPos = hs.PinPos + delta };
-                    if (_diorama.InteractivePins.TryGetValue(hs.Id, out var pin))
-                        pin.GlobalPosition += delta;
-                }
-            }
 
             var label = MovableBuildingLabels.FirstOrDefault(m => m.Id == _movingBuildingId).DisplayName ?? _movingBuildingId;
             _hud.ShowToast($"✓ {label} yeni konumuna taşındı!");
@@ -318,21 +343,7 @@ public partial class FarmValleyController
         foreach (var kv in _movedBuildingPositions)
         {
             if (_diorama.MovableBuildings.TryGetValue(kv.Key, out var node))
-            {
-                var target = new Vector3(kv.Value.X, kv.Value.Y, kv.Value.Z);
-                var delta = target - node.Position;
-                node.Position = target;
-                for (var i = 0; i < _diorama.Hotspots.Count; i++)
-                {
-                    var hs = _diorama.Hotspots[i];
-                    if (hs.Id.Equals(kv.Key, StringComparison.OrdinalIgnoreCase))
-                    {
-                        _diorama.Hotspots[i] = hs with { WorldPos = target, PinPos = hs.PinPos + delta };
-                        if (_diorama.InteractivePins.TryGetValue(hs.Id, out var pin))
-                            pin.GlobalPosition += delta;
-                    }
-                }
-            }
+                RelocateBuildingAndLinks(kv.Key, node, new Vector3(kv.Value.X, kv.Value.Y, kv.Value.Z));
         }
     }
 
@@ -575,9 +586,13 @@ public partial class FarmValleyController
         }
     }
 
-    private void OnIslandUnlockRequested(string islandId)
+    private void OnIslandUnlockRequested(string islandRequest)
     {
         if (GuardReadOnlyVisit()) return;
+        var parts = islandRequest.Split('|');
+        var islandId = parts[0];
+        var payWithDiamonds = parts.Length > 1 && parts[1] == "diamond";
+
         var def = FloatingIslandCatalog.Find(islandId);
         if (def is null) return;
         if (_unlockedIslandIds.Contains(def.Id)) return;
@@ -587,7 +602,11 @@ public partial class FarmValleyController
             _hud.ShowToast($"Bu ada Seviye {def.RequiredLevel} ile açılır.");
             return;
         }
-        if (_progression.TrySpendGold(def.UnlockGold) || _progression.TrySpendDiamonds(def.UnlockDiamonds))
+        var paid = payWithDiamonds
+            ? _progression.TrySpendDiamonds(def.UnlockDiamonds)
+            : _progression.TrySpendGold(def.UnlockGold);
+
+        if (paid)
         {
             _unlockedIslandIds.Add(def.Id);
             _audio.PlayHarvestChime();
@@ -598,7 +617,9 @@ public partial class FarmValleyController
         }
         else
         {
-            _hud.ShowToast($"{def.UnlockGold}A veya {def.UnlockDiamonds}E gerekiyor.");
+            _hud.ShowToast(payWithDiamonds
+                ? $"Yetersiz Elmas ({def.UnlockDiamonds}E gerekiyor)."
+                : $"Yetersiz Altın ({def.UnlockGold}A gerekiyor).");
         }
     }
 
@@ -654,6 +675,12 @@ public partial class FarmValleyController
         data.MovedBuildingPositions = new Dictionary<string, SavedVector3>(_movedBuildingPositions);
         data.DailyQuestResetUtc = _dailyQuestResetUtc;
         data.WeeklyQuestResetUtc = _weeklyQuestResetUtc;
+        foreach (var q in _dailyQuests.Concat(_weeklyQuests))
+        {
+            data.QuestProgress[q.Id] = q.CurrentCount;
+            if (q.IsClaimed && !data.ClaimedQuestIds.Contains(q.Id))
+                data.ClaimedQuestIds.Add(q.Id);
+        }
         data.SandboxBillingReceipts = _sandboxBillingReceipts.ToList();
     }
 
@@ -676,6 +703,13 @@ public partial class FarmValleyController
             _movedBuildingPositions[kv.Key] = kv.Value;
         _dailyQuestResetUtc = saved.DailyQuestResetUtc == default ? DateTimeOffset.UtcNow : saved.DailyQuestResetUtc;
         _weeklyQuestResetUtc = saved.WeeklyQuestResetUtc == default ? DateTimeOffset.UtcNow : saved.WeeklyQuestResetUtc;
+        foreach (var q in _dailyQuests.Concat(_weeklyQuests))
+        {
+            if (saved.QuestProgress.TryGetValue(q.Id, out var cnt))
+                q.CurrentCount = Math.Min(q.TargetCount, cnt);
+            if (saved.ClaimedQuestIds.Contains(q.Id))
+                q.IsClaimed = true;
+        }
         _sandboxBillingReceipts.AddRange(saved.SandboxBillingReceipts);
     }
 }

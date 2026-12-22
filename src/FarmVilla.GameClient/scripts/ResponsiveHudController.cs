@@ -61,6 +61,11 @@ public partial class ResponsiveHudController : CanvasLayer
     public event Action? FishingExitRequested;
     public event Action? ProfileRequested;
     public event Action? StoreRequested;
+    public event Action? QuestsRequested;
+    public event Action? SocialRequested;
+    public event Action? IslandsRequested;
+    public event Action? MoveModeRequested;
+    public event Action? ModalOpened;
     public Func<Vector2, bool>? ExtraUiHitTest { get; set; }
 
     private Label _levelBadgeLabel = null!;
@@ -73,6 +78,8 @@ public partial class ResponsiveHudController : CanvasLayer
     private PanelContainer _topRightPanel = null!;
     private PanelContainer _dockPanel = null!;
     private PanelContainer _quickStripPanel = null!;
+    private Control _leftShortcutBar = null!;
+    private Control _rightShortcutBar = null!;
     private Button _dailyGiftBtn = null!;
     private PanelContainer _seedRibbonPanel = null!;
     private PanelContainer _actionBubble = null!;
@@ -139,6 +146,8 @@ public partial class ResponsiveHudController : CanvasLayer
         if (_topLeftPanel.Visible && _topLeftPanel.GetGlobalRect().HasPoint(screenPos)) return true;
         if (_topRightPanel.Visible && _topRightPanel.GetGlobalRect().HasPoint(screenPos)) return true;
         if (_seedRibbonPanel.Visible && _seedRibbonPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_leftShortcutBar.Visible && _leftShortcutBar.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_rightShortcutBar.Visible && _rightShortcutBar.GetGlobalRect().HasPoint(screenPos)) return true;
         if (ExtraUiHitTest?.Invoke(screenPos) == true) return true;
         return false;
     }
@@ -152,8 +161,17 @@ public partial class ResponsiveHudController : CanvasLayer
         _quickStripPanel.Visible = !active;
         _topLeftPanel.Visible = !active;
         _topRightPanel.Visible = !active;
+        _leftShortcutBar.Visible = !active;
+        _rightShortcutBar.Visible = !active;
         if (active) _seedRibbonPanel.Visible = false;
         else UpdateSeedRibbonVisibility();
+    }
+
+    public void SetSideShortcutsVisible(bool visible)
+    {
+        if (_fishingMode) visible = false;
+        _leftShortcutBar.Visible = visible;
+        _rightShortcutBar.Visible = visible;
     }
 
     public void UpdateFishingUi(string statusText, string actionText, Color actionColor, bool actionEnabled)
@@ -244,6 +262,7 @@ public partial class ResponsiveHudController : CanvasLayer
     {
         _actionBubble.Visible = false;
         _modalOpen = true;
+        ModalOpened?.Invoke();
         _modalPanel.Visible = true;
         AnimatePanelIn(_modalPanel);
         UpdateSeedRibbonVisibility();
@@ -579,7 +598,32 @@ public partial class ResponsiveHudController : CanvasLayer
         _dailyGiftBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _dailyGiftBtn.Pressed += () => DailyGiftRequested?.Invoke();
         qHbox.AddChild(_dailyGiftBtn);
-        AddExpandedAction(qHbox, "🛍 Mağaza", new Color("#B83B68"), 28, () => StoreRequested?.Invoke());
+
+        // 4d. Main-Screen Side Shortcut Columns (Hay Day / FarmVille style — separate from Profile!)
+        var leftBar = new VBoxContainer { Name = "LeftShortcuts", MouseFilter = Control.MouseFilterEnum.Ignore };
+        leftBar.AddThemeConstantOverride("separation", 6);
+        leftBar.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
+        leftBar.OffsetLeft = 8;
+        leftBar.OffsetRight = 92;
+        leftBar.OffsetTop = -62;
+        leftBar.OffsetBottom = 68;
+        root.AddChild(leftBar);
+        _leftShortcutBar = leftBar;
+        leftBar.AddChild(MakeMainShortcutButton("📋 Görev", new Color("#2E7D32"), () => QuestsRequested?.Invoke()));
+        leftBar.AddChild(MakeMainShortcutButton("👥 Sosyal", new Color("#267CA8"), () => SocialRequested?.Invoke()));
+        leftBar.AddChild(MakeMainShortcutButton("☁ Adalar", new Color("#6B5B95"), () => IslandsRequested?.Invoke()));
+
+        var rightBar = new VBoxContainer { Name = "RightShortcuts", MouseFilter = Control.MouseFilterEnum.Ignore };
+        rightBar.AddThemeConstantOverride("separation", 6);
+        rightBar.SetAnchorsPreset(Control.LayoutPreset.CenterRight);
+        rightBar.OffsetLeft = -92;
+        rightBar.OffsetRight = -8;
+        rightBar.OffsetTop = -42;
+        rightBar.OffsetBottom = 46;
+        root.AddChild(rightBar);
+        _rightShortcutBar = rightBar;
+        rightBar.AddChild(MakeMainShortcutButton("🛍 Mağaza", new Color("#B83B68"), () => StoreRequested?.Invoke()));
+        rightBar.AddChild(MakeMainShortcutButton("↔ Taşı", new Color("#7D5230"), () => MoveModeRequested?.Invoke()));
 
         // 5. Pinned Compact Bottom Dock (Tools + 3 Global Menus)
         _dockPanel = CreatePillPanel(DockGlassBg, GoldTrim, 14, 8);
@@ -1005,8 +1049,8 @@ public partial class ResponsiveHudController : CanvasLayer
         else
         {
             _quickStripPanel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-            _quickStripPanel.OffsetLeft = -196;
-            _quickStripPanel.OffsetRight = 196;
+            _quickStripPanel.OffsetLeft = -155;
+            _quickStripPanel.OffsetRight = 155;
             _quickStripPanel.OffsetTop = 8 + _safeTopOffset;
             _quickStripPanel.OffsetBottom = 46 + _safeTopOffset;
 
@@ -1057,6 +1101,15 @@ public partial class ResponsiveHudController : CanvasLayer
             ContentMarginTop = 3,
             ContentMarginBottom = 3
         };
+    }
+
+    private static Button MakeMainShortcutButton(string text, Color bg, Action onClick)
+    {
+        var btn = CreateActionButton(text, bg, 36, 11);
+        btn.CustomMinimumSize = new Vector2(82, 36);
+        btn.AddThemeStyleboxOverride("normal", MakeFlatStyle(new Color(bg.R, bg.G, bg.B, 0.94f), GoldTrim, 2, 9));
+        btn.Pressed += onClick;
+        return btn;
     }
 
     private static Button CreateActionButton(string text, Color bg, int height = 28, int fontSize = 11)
