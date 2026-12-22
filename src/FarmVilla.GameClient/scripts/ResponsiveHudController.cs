@@ -57,6 +57,8 @@ public partial class ResponsiveHudController : CanvasLayer
     public event Action? DailyGiftRequested;
     public event Action? ResetSaveRequested;
     public event Action? ActionCardDismissed;
+    public event Action? FishingActionRequested;
+    public event Action? FishingExitRequested;
 
     private Label _levelBadgeLabel = null!;
     private Label _goalLabel = null!;
@@ -83,6 +85,10 @@ public partial class ResponsiveHudController : CanvasLayer
     private Label _modalTitleLabel = null!;
     private Label _tabDynamicInfo = null!;
     private bool _modalOpen;
+    private Control _fishingOverlay = null!;
+    private Label _fishingStatusLabel = null!;
+    private Button _fishingActionBtn = null!;
+    private bool _fishingMode;
 
     private readonly Button[] _toolButtons = new Button[4];
     private readonly Button[] _dockMenuButtons = new Button[3];
@@ -119,6 +125,42 @@ public partial class ResponsiveHudController : CanvasLayer
     public HudTab CurrentTab { get; private set; } = HudTab.WarehouseAndOrders;
     public bool IsModalOpen => _modalOpen;
     public bool IsBubbleOpen => _actionBubble.Visible;
+    public bool IsFishingMode => _fishingMode;
+
+    public bool IsPointOverUi(Vector2 screenPos)
+    {
+        if (_modalPanel.Visible && _modalPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_actionBubble.Visible && _actionBubble.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_dockPanel.Visible && _dockPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_quickStripPanel.Visible && _quickStripPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_topLeftPanel.Visible && _topLeftPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_topRightPanel.Visible && _topRightPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_seedRibbonPanel.Visible && _seedRibbonPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        return false;
+    }
+
+    public void SetFishingModeVisible(bool active)
+    {
+        _fishingMode = active;
+        if (active) CloseAllPopups();
+        _fishingOverlay.Visible = active;
+        _dockPanel.Visible = !active;
+        _quickStripPanel.Visible = !active;
+        _topLeftPanel.Visible = !active;
+        _topRightPanel.Visible = !active;
+        if (active) _seedRibbonPanel.Visible = false;
+        else UpdateSeedRibbonVisibility();
+    }
+
+    public void UpdateFishingUi(string statusText, string actionText, Color actionColor, bool actionEnabled)
+    {
+        _fishingStatusLabel.Text = statusText;
+        _fishingActionBtn.Text = actionText;
+        _fishingActionBtn.Disabled = !actionEnabled;
+        _fishingActionBtn.AddThemeStyleboxOverride("normal", MakeFlatStyle(actionColor, GoldTrim, 2, 10));
+        _fishingActionBtn.AddThemeStyleboxOverride("hover", MakeFlatStyle(actionColor.Lightened(0.08f), GoldTrim, 2, 10));
+        _fishingActionBtn.AddThemeStyleboxOverride("pressed", MakeFlatStyle(actionColor.Darkened(0.10f), GoldTrim, 2, 10));
+    }
 
     public override void _Ready()
     {
@@ -591,6 +633,7 @@ public partial class ResponsiveHudController : CanvasLayer
 
         // 6. Compact Half-Screen Bottom Sheet (NEVER blocks full viewport)
         _modalPanel = CreatePillPanel(CreamModal, new Color("#8A623C"), 14, 10);
+        _modalPanel.MouseFilter = Control.MouseFilterEnum.Stop;
         _modalPanel.Visible = false;
         root.AddChild(_modalPanel);
 
@@ -625,7 +668,7 @@ public partial class ResponsiveHudController : CanvasLayer
             tabBar.AddChild(tb);
         }
 
-        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Stop };
         modalVBox.AddChild(scroll);
 
         var tabHost = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -639,6 +682,52 @@ public partial class ResponsiveHudController : CanvasLayer
         _tabDynamicInfo.AddThemeColorOverride("font_color", InkDark);
         _tabDynamicInfo.AddThemeFontSizeOverride("font_size", 10);
         modalVBox.AddChild(_tabDynamicInfo);
+
+        // 7. First-Person Fishing Mode Overlay (hidden until farmer fishes at pond/pier)
+        _fishingOverlay = new Control { Name = "FishingOverlay", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _fishingOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_fishingOverlay);
+
+        var fishStatusPanel = CreatePillPanel(new Color(0.08f, 0.24f, 0.30f, 0.88f), GoldTrim, 14, 10);
+        fishStatusPanel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        fishStatusPanel.OffsetLeft = -190;
+        fishStatusPanel.OffsetRight = 190;
+        fishStatusPanel.OffsetTop = 14;
+        fishStatusPanel.OffsetBottom = 52;
+        _fishingOverlay.AddChild(fishStatusPanel);
+
+        _fishingStatusLabel = new Label
+        {
+            Text = "🎣 Olta Atmaya Hazır",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _fishingStatusLabel.AddThemeColorOverride("font_color", new Color("#FFF8EC"));
+        _fishingStatusLabel.AddThemeFontSizeOverride("font_size", 13);
+        fishStatusPanel.AddChild(_fishingStatusLabel);
+
+        var fishDock = CreatePillPanel(new Color(0.16f, 0.12f, 0.08f, 0.90f), GoldTrim, 14, 8);
+        fishDock.MouseFilter = Control.MouseFilterEnum.Stop;
+        fishDock.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        fishDock.OffsetLeft = -210;
+        fishDock.OffsetRight = 210;
+        fishDock.OffsetTop = -68;
+        fishDock.OffsetBottom = -14;
+        _fishingOverlay.AddChild(fishDock);
+
+        var fishRow = new HBoxContainer();
+        fishRow.AddThemeConstantOverride("separation", 8);
+        fishDock.AddChild(fishRow);
+
+        _fishingActionBtn = CreateActionButton("🎣 Olta At", new Color("#2694B8"), 42, 13);
+        _fishingActionBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _fishingActionBtn.Pressed += () => FishingActionRequested?.Invoke();
+        fishRow.AddChild(_fishingActionBtn);
+
+        var exitFishBtn = CreateActionButton("← Çiftliğe Dön", new Color("#7D5230"), 42, 12);
+        exitFishBtn.CustomMinimumSize = new Vector2(126, 42);
+        exitFishBtn.Pressed += () => FishingExitRequested?.Invoke();
+        fishRow.AddChild(exitFishBtn);
     }
 
     private void BuildWarehouseTab(Control parent)

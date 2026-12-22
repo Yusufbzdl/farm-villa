@@ -47,6 +47,16 @@ public static class DioramaBuilder
         public ShaderMaterial? CanalWaterShaderMat { get; set; }
         public List<Node3D> PondFishNodes { get; } = new();
         public Node3D? PondRippleRing { get; set; }
+        public Node3D? PondRippleRing2 { get; set; }
+        public Node3D? PondRestingRod { get; set; }
+        public Vector3 PondDockEyePos { get; set; }
+        public Vector3 PondLookTarget { get; set; }
+        public Vector3 PondWaterSurfaceCenter { get; set; }
+        public float PondWaterSurfaceY { get; set; }
+        public Vector3 PierDockEyePos { get; set; }
+        public Vector3 PierLookTarget { get; set; }
+        public Vector3 PierWaterSurfaceCenter { get; set; }
+        public float PierWaterSurfaceY { get; set; }
         public Node3D? ValleyBirdsOrbit { get; set; }
         public GpuParticles3D? RainParticles { get; set; }
         public StandardMaterial3D? ValveHandleMat { get; set; }
@@ -257,10 +267,11 @@ public static class DioramaBuilder
                 new Vector3(2.4f * ModelScale, 0.24f * ElevScale, 0.55f * Spread), _stonePbr!);
         }
 
-        // Eastern Rocky Ridge (Windmill & Waterfall Cliff)
+        // Eastern Rocky Ridge (Windmill & Aqueduct East Cliff — cleanly clear of the river channel!)
         AddMatBox(parent, "EastRidge", ExpandPos(17.0f, 0.75f, -10.5f), new Vector3(14.5f * Spread, 1.5f * ElevScale, 14.5f * Spread), upperGrassMat);
-        AddMatBox(parent, "WaterfallCliff", ExpandPos(8.2f, 1.4f, -12.5f), new Vector3(5.6f * Spread, 2.8f * ElevScale, 5.0f * Spread), _stonePbr!);
-        AddMatBox(parent, "CliffTopGrass", ExpandPos(8.2f, 2.85f, -12.5f), new Vector3(5.7f * Spread, 0.25f * ElevScale, 5.1f * Spread), grassMat);
+        var eastCliffX = RiverCenterX(-10.8f) + 5.2f;
+        AddMatBox(parent, "AqueductEastCliff", ExpandPos(eastCliffX, 1.35f, -11.0f), new Vector3(3.6f * Spread, 2.7f * ElevScale, 4.4f * Spread), _stonePbr!);
+        AddMatBox(parent, "CliffTopGrass", ExpandPos(eastCliffX, 2.75f, -11.0f), new Vector3(3.7f * Spread, 0.24f * ElevScale, 4.5f * Spread), grassMat);
     }
 
     private static void BuildStoneRetainingWall(Node3D parent, Vector3 start, Vector3 end, int segments, float height)
@@ -282,19 +293,32 @@ public static class DioramaBuilder
     private static void BuildRiverAqueductAndBridge(Node3D parent, DioramaResult result)
     {
         var waterShaderMat = PbrMaterialFactory.CreateRiverWaterShader();
+        waterShaderMat.SetShaderParameter("flow_speed", 0.78f);
+        waterShaderMat.SetShaderParameter("wave_scale", 4.6f);
+        waterShaderMat.SetShaderParameter("streak_strength", 0.62f);
+
+        var waterfallShaderMat = PbrMaterialFactory.CreateRiverWaterShader();
+        waterfallShaderMat.SetShaderParameter("flow_speed", 0.95f);
+        waterfallShaderMat.SetShaderParameter("wave_scale", 3.6f);
+        waterfallShaderMat.SetShaderParameter("streak_strength", 0.85f);
+        waterfallShaderMat.SetShaderParameter("waterfall_mode", 1.0f);
+
         var sandBankMat = PbrMaterialFactory.Create("farm_soil", new Color("#B9A584"), 0.35f, 0.94f, 0.8f);
 
-        // Organic curved riverbed + shallow-to-deep animated river ribbon
+        // 1. Mountain Spring Origin at North end (Z = -24..-36)
+        BuildSourceMountainAndCascade(parent, waterfallShaderMat, waterShaderMat);
+
+        // 2. Organic curved riverbed + continuous shallow-to-deep directional stream ribbon
         var bankSt = new SurfaceTool();
         bankSt.Begin(Mesh.PrimitiveType.Triangles);
         var waterSt = new SurfaceTool();
         waterSt.Begin(Mesh.PrimitiveType.Triangles);
 
-        const int segs = 36;
+        const int segs = 44;
         const float zStart = -24.0f;
-        const float zEnd = 32.0f;
-        const float bankHalfW = 2.65f * Spread;
-        const float waterHalfW = 1.95f * Spread;
+        const float zEnd = 33.0f;
+        const float bankHalfW = 2.75f * Spread;
+        const float waterHalfW = 2.02f * Spread;
 
         for (var i = 0; i < segs; i++)
         {
@@ -305,82 +329,118 @@ public static class DioramaBuilder
             var x0 = RiverCenterX(z0) * Spread;
             var x1 = RiverCenterX(z1) * Spread;
 
-            var bL0 = new Vector3(x0 - bankHalfW, 0.03f, z0 * Spread);
-            var bC0 = new Vector3(x0, -0.06f, z0 * Spread);
-            var bR0 = new Vector3(x0 + bankHalfW, 0.03f, z0 * Spread);
-            var bL1 = new Vector3(x1 - bankHalfW, 0.03f, z1 * Spread);
-            var bC1 = new Vector3(x1, -0.06f, z1 * Spread);
-            var bR1 = new Vector3(x1 + bankHalfW, 0.03f, z1 * Spread);
+            // Widen gracefully at the mountain plunge pool and southern outflow basin
+            var poolScale0 = (z0 < -20.5f ? 1.0f + (-20.5f - z0) * 0.08f : (z0 > 28.5f ? 1.0f + (z0 - 28.5f) * 0.14f : 1.0f));
+            var poolScale1 = (z1 < -20.5f ? 1.0f + (-20.5f - z1) * 0.08f : (z1 > 28.5f ? 1.0f + (z1 - 28.5f) * 0.14f : 1.0f));
 
-            bankSt.SetUV(new Vector2(0.0f, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL0);
-            bankSt.SetUV(new Vector2(0.5f, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC0);
-            bankSt.SetUV(new Vector2(0.5f, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC1);
-            bankSt.SetUV(new Vector2(0.0f, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL0);
-            bankSt.SetUV(new Vector2(0.5f, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC1);
-            bankSt.SetUV(new Vector2(0.0f, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL1);
+            var bW0 = bankHalfW * poolScale0;
+            var bW1 = bankHalfW * poolScale1;
+            var wW0 = waterHalfW * poolScale0;
+            var wW1 = waterHalfW * poolScale1;
 
-            bankSt.SetUV(new Vector2(0.5f, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC0);
-            bankSt.SetUV(new Vector2(1.0f, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR0);
-            bankSt.SetUV(new Vector2(1.0f, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR1);
-            bankSt.SetUV(new Vector2(0.5f, t0 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC0);
-            bankSt.SetUV(new Vector2(1.0f, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR1);
-            bankSt.SetUV(new Vector2(0.5f, t1 * 6f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC1);
+            var bL0 = new Vector3(x0 - bW0, 0.04f, z0 * Spread);
+            var bC0 = new Vector3(x0, -0.09f, z0 * Spread);
+            var bR0 = new Vector3(x0 + bW0, 0.04f, z0 * Spread);
+            var bL1 = new Vector3(x1 - bW1, 0.04f, z1 * Spread);
+            var bC1 = new Vector3(x1, -0.09f, z1 * Spread);
+            var bR1 = new Vector3(x1 + bW1, 0.04f, z1 * Spread);
 
-            var wL0 = new Vector3(x0 - waterHalfW, 0.08f, z0 * Spread);
-            var wR0 = new Vector3(x0 + waterHalfW, 0.08f, z0 * Spread);
-            var wL1 = new Vector3(x1 - waterHalfW, 0.08f, z1 * Spread);
-            var wR1 = new Vector3(x1 + waterHalfW, 0.08f, z1 * Spread);
+            bankSt.SetUV(new Vector2(0.0f, t0 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL0);
+            bankSt.SetUV(new Vector2(0.5f, t0 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC0);
+            bankSt.SetUV(new Vector2(0.5f, t1 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC1);
+            bankSt.SetUV(new Vector2(0.0f, t0 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL0);
+            bankSt.SetUV(new Vector2(0.5f, t1 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC1);
+            bankSt.SetUV(new Vector2(0.0f, t1 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bL1);
 
-            waterSt.SetUV(new Vector2(0, t0 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL0);
-            waterSt.SetUV(new Vector2(1, t0 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR0);
-            waterSt.SetUV(new Vector2(1, t1 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR1);
-            waterSt.SetUV(new Vector2(0, t0 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL0);
-            waterSt.SetUV(new Vector2(1, t1 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR1);
-            waterSt.SetUV(new Vector2(0, t1 * 4f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL1);
+            bankSt.SetUV(new Vector2(0.5f, t0 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC0);
+            bankSt.SetUV(new Vector2(1.0f, t0 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR0);
+            bankSt.SetUV(new Vector2(1.0f, t1 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR1);
+            bankSt.SetUV(new Vector2(0.5f, t0 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC0);
+            bankSt.SetUV(new Vector2(1.0f, t1 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bR1);
+            bankSt.SetUV(new Vector2(0.5f, t1 * 7f)); bankSt.SetNormal(Vector3.Up); bankSt.AddVertex(bC1);
+
+            var wL0 = new Vector3(x0 - wW0, 0.09f, z0 * Spread);
+            var wR0 = new Vector3(x0 + wW0, 0.09f, z0 * Spread);
+            var wL1 = new Vector3(x1 - wW1, 0.09f, z1 * Spread);
+            var wR1 = new Vector3(x1 + wW1, 0.09f, z1 * Spread);
+
+            waterSt.SetUV(new Vector2(0, t0 * 5.2f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL0);
+            waterSt.SetUV(new Vector2(1, t0 * 5.2f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR0);
+            waterSt.SetUV(new Vector2(1, t1 * 5.2f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR1);
+            waterSt.SetUV(new Vector2(0, t0 * 5.2f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL0);
+            waterSt.SetUV(new Vector2(1, t1 * 5.2f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wR1);
+            waterSt.SetUV(new Vector2(0, t1 * 5.2f)); waterSt.SetNormal(Vector3.Up); waterSt.AddVertex(wL1);
         }
 
         parent.AddChild(new MeshInstance3D { Name = "RiverBankBed", Mesh = bankSt.Commit(), MaterialOverride = sandBankMat });
         parent.AddChild(new MeshInstance3D { Name = "WindingStream", Mesh = waterSt.Commit(), MaterialOverride = waterShaderMat });
 
-        // Shore pebbles, mossy boulders & riverbank reeds along the curved banks
+        // 3. Continuous realistic shore stones, mossy boulders & reeds along BOTH riverbanks (strictly outside water channel)
         var rng = new Random(42);
-        for (var i = 0; i < 18; i++)
+        for (var rz = -22.5f; rz <= 31.5f; rz += 1.95f)
         {
-            var rz = -12.0f + i * 2.4f;
             var rx = RiverCenterX(rz);
-            var side = (i % 2 == 0) ? -3.05f : 3.05f;
-            // Keep bridges, pier, waterfall pool, and main irrigation canal completely clear of riverbank boulders
-            if (Math.Abs(rz - 3.2f) < 3.0f || Math.Abs(rz - 11.2f) < 2.8f || Math.Abs(rz - 18.8f) < 2.8f || Math.Abs(rz + 9.4f) < 2.8f)
-                continue;
-            if (side < 0 && ((rz >= -0.2f && rz <= 14.2f) || Math.Abs(rz - 7.2f) < 2.4f))
-                side = 3.05f;
+            var poolW = (rz < -20.5f ? 1.0f + (-20.5f - rz) * 0.08f : (rz > 28.5f ? 1.0f + (rz - 28.5f) * 0.14f : 1.0f));
+            var bankOffset = 3.35f * poolW;
 
-            var stonePos = ExpandPos(rx + side + (float)(rng.NextDouble() - 0.5) * 0.25f, 0.04f, rz);
-            if (i % 3 == 0)
-                GlbHelper.Spawn(parent, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", stonePos, Vector3.One * (0.65f + (float)rng.NextDouble() * 0.35f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
-            else
-                GlbHelper.Spawn(parent, "res://assets/models/realistic/namaqualand_stones_01/namaqualand_stones_01.gltf", stonePos, Vector3.One * (0.85f + (float)rng.NextDouble() * 0.35f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
-
-            if (i % 2 == 1)
+            foreach (var sideSign in new[] { -1f, 1f })
             {
-                var reedPos = ExpandPos(rx + side * 0.85f, 0.04f, rz + 0.6f);
-                var reed = GlbHelper.Spawn(parent, "res://assets/models/realistic/fern_02/fern_02.gltf", reedPos, Vector3.One * (0.85f * ModelScale), rotYDeg: (float)rng.Next(0, 360));
-                if (reed is not null) GlbHelper.ApplyWindSway(reed, 0.05f, leavesOnly: false);
+                // Keep bridge approaches, pier deck, mill wheel, waterfall splash, reservoir, and canal junction cleanly unobstructed
+                if (Math.Abs(rz - 3.2f) < 2.4f || Math.Abs(rz - 11.2f) < 2.2f || Math.Abs(rz - 18.8f) < 2.2f || Math.Abs(rz + 9.6f) < 2.2f)
+                    continue;
+                if (sideSign < 0 && (Math.Abs(rz - 7.2f) < 2.2f || Math.Abs(rz + 3.2f) < 2.1f || Math.Abs(rz + 7.2f) < 2.2f))
+                    continue;
+
+                var jitterX = (float)(rng.NextDouble() - 0.5) * 0.22f;
+                var stonePos = ExpandPos(rx + sideSign * bankOffset + jitterX, 0.03f, rz + (float)(rng.NextDouble() - 0.5) * 0.35f);
+                var pick = rng.Next(0, 3);
+                if (pick == 0)
+                    GlbHelper.Spawn(parent, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", stonePos, Vector3.One * (0.32f + (float)rng.NextDouble() * 0.18f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
+                else if (pick == 1)
+                    GlbHelper.Spawn(parent, "res://assets/models/realistic/namaqualand_stones_01/namaqualand_stones_01.gltf", stonePos, Vector3.One * (0.58f + (float)rng.NextDouble() * 0.26f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
+                else
+                    GlbHelper.Spawn(parent, "res://assets/models/realistic/boulder_01/boulder_01.gltf", stonePos, Vector3.One * (0.28f + (float)rng.NextDouble() * 0.16f) * ModelScale, rotYDeg: (float)rng.Next(0, 360));
+
+                if (rng.Next(0, 2) == 0)
+                {
+                    var reedPos = ExpandPos(rx + sideSign * (bankOffset - 0.55f), 0.04f, rz + 0.55f);
+                    var reed = GlbHelper.Spawn(parent, "res://assets/models/realistic/fern_02/fern_02.gltf", reedPos, Vector3.One * (0.68f * ModelScale), rotYDeg: (float)rng.Next(0, 360));
+                    if (reed is not null) GlbHelper.ApplyWindSway(reed, 0.05f, leavesOnly: false);
+                }
             }
         }
 
-        // Wooden River Pier / Dock + moored boat aligned to river curve
+        // Southern rocky outflow rim framing where the stream leaves the valley
+        var outX = RiverCenterX(33.0f);
+        for (var k = -2; k <= 2; k++)
+        {
+            if (Math.Abs(k) <= 1) continue;
+            GlbHelper.Spawn(parent, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf",
+                ExpandPos(outX + k * 2.1f, 0.05f, 33.2f), Vector3.One * (1.1f * ModelScale), rotYDeg: k * 48f);
+        }
+
+        // Wooden River Pier / Dock + moored boat aligned to river curve + bait & bucket
         var pierZ = 7.2f;
         var pierX = RiverCenterX(pierZ) - 1.95f;
+        var pierWorld = ExpandPos(pierX + 0.45f, 0.2f, pierZ);
         var pier = new Node3D { Name = "RiverPier", Position = ExpandPos(pierX, 0.02f, pierZ), Scale = Vector3.One * ModelScale };
         parent.AddChild(pier);
-        AddMatBox(pier, "PierDeck", new Vector3(0.45f, 0.24f, 0), new Vector3(1.5f, 0.1f, 1.15f), _oakPbr!);
+        AddMatBox(pier, "PierDeck", new Vector3(0.45f, 0.24f, 0), new Vector3(1.55f, 0.1f, 1.25f), _oakPbr!);
         foreach (var px in new[] { -0.15f, 1.05f })
-            foreach (var pz in new[] { -0.45f, 0.45f })
-                AddMatBox(pier, $"PierPost_{px}_{pz}", new Vector3(px, 0.16f, pz), new Vector3(0.12f, 0.46f, 0.12f), _oakDarkPbr!);
-        RegisterActionSpot(parent, result, "pier", "Ahşap İskele", ExpandPos(pierX + 0.45f, 0.2f, pierZ), 3.8f, 3.2f, "🎣 Balık", new Color("#7EE8FA"));
+            foreach (var pz in new[] { -0.48f, 0.48f })
+                AddMatBox(pier, $"PierPost_{px}_{pz}", new Vector3(px, 0.16f, pz), new Vector3(0.12f, 0.48f, 0.12f), _oakDarkPbr!);
+        // Bucket & bait box beside angler on river pier
+        GlbHelper.Spawn(pier, "res://assets/models/realistic/wooden_bucket_01/wooden_bucket_01.gltf", new Vector3(0.82f, 0.29f, -0.34f), Vector3.One * 0.72f);
+        pier.AddChild(new MeshInstance3D { Name = "PierBucketWater", Position = new Vector3(0.82f, 0.50f, -0.34f), Mesh = new CylinderMesh { TopRadius = 0.11f, BottomRadius = 0.10f, Height = 0.03f, RadialSegments = 12 }, MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.92f) });
+        GlbHelper.Spawn(pier, "res://assets/models/realistic/wooden_crate_01/wooden_crate_01.gltf", new Vector3(0.82f, 0.29f, 0.34f), Vector3.One * 0.42f);
+        RegisterActionSpot(parent, result, "pier", "Ahşap İskele", pierWorld, 3.8f, 3.2f, "🎣 Balık", new Color("#7EE8FA"));
 
-        var boatPos = ExpandPos(RiverCenterX(7.2f) - 0.45f, 0.14f, 7.2f);
+        result.PierDockEyePos = pierWorld + new Vector3(0.8f, 2.35f, 0.0f);
+        result.PierLookTarget = ExpandPos(RiverCenterX(pierZ) + 1.8f, 0.35f, pierZ + 1.2f);
+        result.PierWaterSurfaceCenter = ExpandPos(RiverCenterX(pierZ) + 0.5f, 0.12f, pierZ + 0.6f);
+        result.PierWaterSurfaceY = 0.12f;
+
+        var boatPos = ExpandPos(RiverCenterX(7.2f) - 0.15f, 0.14f, 7.8f);
         var boat = new Node3D { Name = "RiverBoat", Position = boatPos, RotationDegrees = new Vector3(0, 14, 0), Scale = Vector3.One * ModelScale };
         parent.AddChild(boat);
         AddMatBox(boat, "Hull", Vector3.Zero, new Vector3(0.88f, 0.25f, 1.85f), _oakPbr!);
@@ -391,21 +451,53 @@ public static class DioramaBuilder
         BuildArchedTimberBridge(parent, "SouthBridgeA", 11.2f, 4.9f, 2.15f);
         BuildArchedTimberBridge(parent, "SouthBridgeB", 18.8f, 4.9f, 2.15f);
 
-        var wfX = RiverCenterX(-9.8f);
-        AddMatBox(parent, "WaterfallCascade", ExpandPos(wfX, 1.4f, -9.8f), new Vector3(2.2f * Spread, 2.7f * ElevScale, 0.4f * ModelScale), waterShaderMat);
-        result.WaterfallFoam = AddBox(parent, "WaterfallFoam", ExpandPos(wfX, 0.12f, -9.4f), new Vector3(2.6f * Spread, 0.14f, 1.2f * ModelScale), RiverFoam, roughness: 0.4f);
+        // Arched Stone Aqueduct crossing cleanly from EastCliff to West basin (water flows East -> West along X)
+        var aq = new Node3D { Name = "Aqueduct", Position = ExpandPos(RiverCenterX(-10.6f) + 0.4f, 0, -10.6f), Scale = new Vector3(Spread, ElevScale, ModelScale) };
+        parent.AddChild(aq);
+        AddMatBox(aq, "AqueductDeck", new Vector3(0, 2.4f, 0), new Vector3(9.4f, 0.35f, 1.0f), _stonePbr!);
+        var aqWaterSt = new SurfaceTool();
+        aqWaterSt.Begin(Mesh.PrimitiveType.Triangles);
+        aqWaterSt.SetUV(new Vector2(0, 0)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(4.7f, 2.66f, -0.275f));
+        aqWaterSt.SetUV(new Vector2(1, 0)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(4.7f, 2.66f, 0.275f));
+        aqWaterSt.SetUV(new Vector2(1, 2.4f)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(-4.7f, 2.66f, 0.275f));
+        aqWaterSt.SetUV(new Vector2(0, 0)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(4.7f, 2.66f, -0.275f));
+        aqWaterSt.SetUV(new Vector2(1, 2.4f)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(-4.7f, 2.66f, 0.275f));
+        aqWaterSt.SetUV(new Vector2(0, 2.4f)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(-4.7f, 2.66f, -0.275f));
+        aq.AddChild(new MeshInstance3D { Name = "AqueductChannel", Mesh = aqWaterSt.Commit(), MaterialOverride = waterShaderMat });
+        foreach (var px in new[] { -3.8f, 3.8f })
+            AddMatBox(aq, $"AqueductPier_{px}", new Vector3(px, 1.2f, 0), new Vector3(0.88f, 2.4f, 0.95f), _stonePbr!);
+
+        // Side waterfall spillway pouring cleanly from Aqueduct midpoint down into the river (along east bank edge)
+        var spillX = RiverCenterX(-10.2f);
+        var spillSt = new SurfaceTool();
+        spillSt.Begin(Mesh.PrimitiveType.Triangles);
+        spillSt.SetUV(new Vector2(0, 0)); spillSt.SetNormal(Vector3.Back); spillSt.AddVertex(new Vector3(-0.6f, 2.55f, 0.0f));
+        spillSt.SetUV(new Vector2(1, 0)); spillSt.SetNormal(Vector3.Back); spillSt.AddVertex(new Vector3(0.6f, 2.55f, 0.0f));
+        spillSt.SetUV(new Vector2(1, 1.2f)); spillSt.SetNormal(Vector3.Back); spillSt.AddVertex(new Vector3(0.75f, 0.08f, 0.85f));
+        spillSt.SetUV(new Vector2(0, 0)); spillSt.SetNormal(Vector3.Back); spillSt.AddVertex(new Vector3(-0.6f, 2.55f, 0.0f));
+        spillSt.SetUV(new Vector2(1, 1.2f)); spillSt.SetNormal(Vector3.Back); spillSt.AddVertex(new Vector3(0.75f, 0.08f, 0.85f));
+        spillSt.SetUV(new Vector2(0, 1.2f)); spillSt.SetNormal(Vector3.Back); spillSt.AddVertex(new Vector3(-0.75f, 0.08f, 0.85f));
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = "WaterfallCascade",
+            Position = ExpandPos(spillX + 0.55f, 0.0f, -10.1f),
+            Scale = new Vector3(Spread, ElevScale, ModelScale),
+            Mesh = spillSt.Commit(),
+            MaterialOverride = waterfallShaderMat
+        });
+        result.WaterfallFoam = AddBox(parent, "WaterfallFoam", ExpandPos(spillX + 0.55f, 0.12f, -9.2f), new Vector3(2.2f * Spread, 0.12f, 1.15f * ModelScale), RiverFoam, roughness: 0.4f);
 
         // Waterfall mist & foam GPUParticles3D
-        var wfMist = new GpuParticles3D
+        parent.AddChild(new GpuParticles3D
         {
             Name = "WaterfallMist",
-            Position = ExpandPos(wfX, 0.35f, -9.2f),
-            Amount = 24,
+            Position = ExpandPos(spillX + 0.55f, 0.35f, -9.1f),
+            Amount = 26,
             Lifetime = 1.4f,
             ProcessMaterial = new ParticleProcessMaterial
             {
                 EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-                EmissionBoxExtents = new Vector3(2.4f, 0.2f, 0.6f),
+                EmissionBoxExtents = new Vector3(1.8f, 0.2f, 0.5f),
                 Direction = new Vector3(0, 1, 0.35f),
                 Spread = 38f,
                 InitialVelocityMin = 0.8f,
@@ -416,27 +508,100 @@ public static class DioramaBuilder
                 Color = new Color(0.92f, 0.98f, 1.0f, 0.55f)
             },
             DrawPass1 = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 8, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.99f, 1.0f, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha } }
-        };
-        parent.AddChild(wfMist);
-
-        // Arched Stone Aqueduct crossing behind waterfall (water flows East -> West along X)
-        var aq = new Node3D { Name = "Aqueduct", Position = ExpandPos(RiverCenterX(-10.6f), 0, -10.6f), Scale = new Vector3(Spread, ElevScale, ModelScale) };
-        parent.AddChild(aq);
-        AddMatBox(aq, "AqueductDeck", new Vector3(0, 2.4f, 0), new Vector3(8.8f, 0.35f, 1.0f), _stonePbr!);
-        var aqWaterSt = new SurfaceTool();
-        aqWaterSt.Begin(Mesh.PrimitiveType.Triangles);
-        aqWaterSt.SetUV(new Vector2(0, 0)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(4.4f, 2.66f, -0.275f));
-        aqWaterSt.SetUV(new Vector2(1, 0)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(4.4f, 2.66f, 0.275f));
-        aqWaterSt.SetUV(new Vector2(1, 2.2f)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(-4.4f, 2.66f, 0.275f));
-        aqWaterSt.SetUV(new Vector2(0, 0)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(4.4f, 2.66f, -0.275f));
-        aqWaterSt.SetUV(new Vector2(1, 2.2f)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(-4.4f, 2.66f, 0.275f));
-        aqWaterSt.SetUV(new Vector2(0, 2.2f)); aqWaterSt.SetNormal(Vector3.Up); aqWaterSt.AddVertex(new Vector3(-4.4f, 2.66f, -0.275f));
-        aq.AddChild(new MeshInstance3D { Name = "AqueductChannel", Mesh = aqWaterSt.Commit(), MaterialOverride = waterShaderMat });
-        foreach (var px in new[] { -3.4f, 0f, 3.4f })
-            AddMatBox(aq, $"AqueductPier_{px}", new Vector3(px, 1.2f, 0), new Vector3(0.88f, 2.4f, 0.95f), _stonePbr!);
+        });
 
         // Central Arched Oak & Stone Bridge
         BuildArchedTimberBridge(parent, "CentralBridge", 3.2f, 5.2f, 2.45f);
+    }
+
+    private static void BuildSourceMountainAndCascade(Node3D parent, ShaderMaterial waterfallShaderMat, ShaderMaterial waterShaderMat)
+    {
+        // Make sure double-sided waterfall ribbons render cleanly from every angle
+        waterfallShaderMat.Shader = GD.Load<Shader>("res://shaders/river_water.gdshader");
+        var mtnX = RiverCenterX(-24.0f);
+        var mtnPos = ExpandPos(mtnX, 0.0f, -30.0f);
+        var mtn = new Node3D { Name = "SourceMountain", Position = mtnPos, Scale = Vector3.One * ModelScale };
+        parent.AddChild(mtn);
+
+        var rockDarkMat = PbrMaterialFactory.Create("stone_wall", new Color("#6A6864"), 0.22f, 0.95f, 1.15f);
+        var rockMidMat = PbrMaterialFactory.Create("stone_wall", new Color("#817E75"), 0.24f, 0.93f, 1.05f);
+        var rockLightMat = PbrMaterialFactory.Create("stone_wall", new Color("#979388"), 0.25f, 0.92f, 0.95f);
+        var alpineGrassMat = PbrMaterialFactory.Create("meadow_grass", new Color("#4F7E3D"), 0.14f, 0.92f, 0.6f);
+
+        // Sculpted rocky mountain ridges BEHIND the cascade so the waterfall flows cleanly down the FRONT face!
+        mtn.AddChild(new MeshInstance3D { Name = "PeakBackCenter", Position = new Vector3(0.0f, 5.4f, -6.2f), Mesh = new CylinderMesh { TopRadius = 2.6f, BottomRadius = 9.0f, Height = 11.2f, RadialSegments = 9 }, MaterialOverride = rockDarkMat });
+        mtn.AddChild(new MeshInstance3D { Name = "SnowCapPeak", Position = new Vector3(0.0f, 9.8f, -6.2f), Mesh = new CylinderMesh { TopRadius = 0.5f, BottomRadius = 3.2f, Height = 2.2f, RadialSegments = 9 }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#EDF3F8"), Roughness = 0.85f } });
+
+        // Flanking rugged cliffs forming a dramatic canyon gorge framing the waterfall
+        mtn.AddChild(new MeshInstance3D { Name = "LeftCliffWall", Position = new Vector3(-6.6f, 3.6f, 0.2f), Mesh = new CylinderMesh { TopRadius = 2.2f, BottomRadius = 5.2f, Height = 7.4f, RadialSegments = 8 }, MaterialOverride = rockMidMat });
+        mtn.AddChild(new MeshInstance3D { Name = "RightCliffWall", Position = new Vector3(6.8f, 3.8f, 0.0f), Mesh = new CylinderMesh { TopRadius = 2.4f, BottomRadius = 5.4f, Height = 7.8f, RadialSegments = 8 }, MaterialOverride = rockDarkMat });
+
+        // Stepped waterfall rock ledges pulled cleanly BACK behind each drop
+        mtn.AddChild(new MeshInstance3D { Name = "UpperSpringLedge", Position = new Vector3(0.0f, 2.75f, -0.6f), Mesh = new BoxMesh { Size = new Vector3(7.2f, 5.5f, 3.2f) }, MaterialOverride = rockLightMat });
+        mtn.AddChild(new MeshInstance3D { Name = "MidCascadeLedge", Position = new Vector3(0.0f, 1.45f, 2.0f), Mesh = new BoxMesh { Size = new Vector3(6.8f, 2.9f, 2.8f) }, MaterialOverride = rockMidMat });
+
+        // Mossy alpine shoulders & pine trees standing visibly on top of the flanking ledges
+        mtn.AddChild(new MeshInstance3D { Name = "ShoulderGrassL", Position = new Vector3(-6.6f, 7.2f, 0.2f), Scale = new Vector3(1.1f, 0.25f, 1.0f), Mesh = new CylinderMesh { TopRadius = 2.1f, BottomRadius = 2.4f, Height = 1.4f, RadialSegments = 10 }, MaterialOverride = alpineGrassMat });
+        mtn.AddChild(new MeshInstance3D { Name = "ShoulderGrassR", Position = new Vector3(6.8f, 7.6f, 0.0f), Scale = new Vector3(1.1f, 0.25f, 1.0f), Mesh = new CylinderMesh { TopRadius = 2.2f, BottomRadius = 2.5f, Height = 1.4f, RadialSegments = 10 }, MaterialOverride = alpineGrassMat });
+        BuildOrganicTree(mtn, "MtnPine1", new Vector3(-6.2f, 7.3f, 0.4f), "pine", 0.62f, 20f);
+        BuildOrganicTree(mtn, "MtnPine2", new Vector3(-7.6f, 7.1f, -0.6f), "pine", 0.52f, 110f);
+        BuildOrganicTree(mtn, "MtnPine3", new Vector3(6.4f, 7.7f, 0.2f), "pine", 0.64f, 200f);
+        BuildOrganicTree(mtn, "MtnPine4", new Vector3(7.9f, 7.4f, -0.5f), "pine", 0.52f, 75f);
+
+        // Realistic rock clusters flanking the canyon mouth & waterfall ledges
+        GlbHelper.Spawn(mtn, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", new Vector3(-3.8f, 0.15f, 4.9f), Vector3.One * 0.72f, rotYDeg: 25f);
+        GlbHelper.Spawn(mtn, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", new Vector3(3.9f, 0.15f, 4.8f), Vector3.One * 0.74f, rotYDeg: 155f);
+        GlbHelper.Spawn(mtn, "res://assets/models/realistic/boulder_01/boulder_01.gltf", new Vector3(-3.0f, 2.95f, 2.5f), Vector3.One * 0.52f, rotYDeg: 40f);
+        GlbHelper.Spawn(mtn, "res://assets/models/realistic/boulder_01/boulder_01.gltf", new Vector3(3.0f, 2.95f, 2.4f), Vector3.One * 0.54f, rotYDeg: 130f);
+
+        // Elevated alpine spring pool (Y=5.55) + mid pool (Y=2.95) cleanly visible above rock shelves
+        mtn.AddChild(new MeshInstance3D { Name = "MountainSpringPool", Position = new Vector3(0.0f, 5.56f, 0.25f), Mesh = new BoxMesh { Size = new Vector3(3.4f, 0.14f, 2.8f) }, MaterialOverride = waterShaderMat });
+        mtn.AddChild(new MeshInstance3D { Name = "MidSpringPool", Position = new Vector3(0.0f, 2.96f, 2.15f), Mesh = new BoxMesh { Size = new Vector3(4.2f, 0.14f, 2.7f) }, MaterialOverride = waterShaderMat });
+
+        // Upper cascade (5.56 -> 2.96, pulled cleanly forward in front of UpperSpringLedge & flanking cliffs)
+        AddWaterfallRibbon(mtn, "MountainCascadeUpper", new Vector3(-1.25f, 5.58f, 1.55f), new Vector3(1.25f, 5.58f, 1.55f), new Vector3(-1.45f, 2.98f, 2.38f), new Vector3(1.45f, 2.98f, 2.38f), waterfallShaderMat);
+        // Lower cascade (2.96 -> 0.08, strictly in FRONT of MidCascadeLedge Z=3.42 -> 6.85 directly into WindingStream head!)
+        AddWaterfallRibbon(mtn, "MountainCascadeLower", new Vector3(-1.75f, 2.98f, 3.42f), new Vector3(1.75f, 2.98f, 3.42f), new Vector3(-2.45f, 0.09f, 6.85f), new Vector3(2.45f, 0.09f, 6.85f), waterfallShaderMat);
+
+        // Foamy plunge pool & mist particles right where the cascade hits WindingStream
+        AddBox(mtn, "MidSplashFoam", new Vector3(0.0f, 3.04f, 1.98f), new Vector3(3.5f, 0.10f, 0.72f), RiverFoam, roughness: 0.42f);
+        AddBox(mtn, "SpringPlungeFoam", new Vector3(0.0f, 0.12f, 6.95f), new Vector3(4.8f, 0.10f, 1.35f), RiverFoam, roughness: 0.42f);
+        mtn.AddChild(new GpuParticles3D
+        {
+            Name = "SpringMist",
+            Position = new Vector3(0.0f, 0.48f, 6.85f),
+            Amount = 36,
+            Lifetime = 1.6f,
+            ProcessMaterial = new ParticleProcessMaterial
+            {
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+                EmissionBoxExtents = new Vector3(2.2f, 0.25f, 0.6f),
+                Direction = new Vector3(0, 1, 0.4f),
+                Spread = 42f,
+                InitialVelocityMin = 0.7f,
+                InitialVelocityMax = 1.7f,
+                Gravity = new Vector3(0, -1.0f, 0),
+                ScaleMin = 0.22f,
+                ScaleMax = 0.50f,
+                Color = new Color(0.92f, 0.98f, 1.0f, 0.52f)
+            },
+            DrawPass1 = new SphereMesh { Radius = 0.20f, Height = 0.40f, RadialSegments = 8, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.99f, 1.0f, 0.46f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha } }
+        });
+    }
+
+    private static void AddWaterfallRibbon(Node3D parent, string name, Vector3 topL, Vector3 topR, Vector3 botL, Vector3 botR, Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        var normal = (topR - topL).Cross(botL - topL).Normalized();
+        if (normal.Y < 0) normal = -normal;
+        st.SetUV(new Vector2(0, 0)); st.SetNormal(normal); st.AddVertex(topL);
+        st.SetUV(new Vector2(1, 0)); st.SetNormal(normal); st.AddVertex(topR);
+        st.SetUV(new Vector2(1, 1.6f)); st.SetNormal(normal); st.AddVertex(botR);
+        st.SetUV(new Vector2(0, 0)); st.SetNormal(normal); st.AddVertex(topL);
+        st.SetUV(new Vector2(1, 1.6f)); st.SetNormal(normal); st.AddVertex(botR);
+        st.SetUV(new Vector2(0, 1.6f)); st.SetNormal(normal); st.AddVertex(botL);
+        parent.AddChild(new MeshInstance3D { Name = name, Mesh = st.Commit(), MaterialOverride = mat });
     }
 
     private static void BuildArchedTimberBridge(Node3D parent, string name, float rawZ, float spanWidth, float deckWidth)
@@ -1112,7 +1277,7 @@ public static class DioramaBuilder
             new Vector3(-18.5f, 1.4f, -24.5f),
             new Vector3(-12.6f, 1.2f,  -4.2f),
             new Vector3( -6.8f, 0.0f,  13.8f),
-            new Vector3(  4.8f, 0.0f,  13.2f)
+            new Vector3(  5.0f, 0.0f,  21.4f)
         };
 
         string[] speciesList = { "oak", "pine", "olive", "birch" };
@@ -1145,7 +1310,7 @@ public static class DioramaBuilder
 
         for (var i = 0; i < 10; i++)
         {
-            var fpos = i < 6 ? new Vector3(-4.5f + i * 1.45f, 0.0f, 16.0f) : new Vector3(-10.5f + (i - 6) * 2.1f, 1.2f, -2.8f);
+            var fpos = i < 6 ? new Vector3(-5.8f + i * 0.95f, 0.0f, 19.8f) : new Vector3(-10.5f + (i - 6) * 2.1f, 1.2f, -2.8f);
             var flowerPath = i % 2 == 0 ? "res://assets/models/realistic/flower_gazania/flower_gazania.gltf" : "res://assets/models/realistic/flower_ursinia/flower_ursinia.gltf";
             GlbHelper.Spawn(parent, flowerPath, ExpandPos(fpos), Vector3.One * (1.15f * ModelScale), rotYDeg: i * 35f);
             GlbHelper.Spawn(parent, "res://assets/models/realistic/grass_medium_01/grass_medium_01.gltf", ExpandPos(fpos + new Vector3(0.35f, 0, 0.25f)), Vector3.One * ModelScale);
@@ -1162,10 +1327,12 @@ public static class DioramaBuilder
         // Feeder stone canal connecting WaterReservoir (X=4.6, Z=-3.2) -> MainValve (X=3.8, Z=0.8) -> South plots (Z=13.6)
         AddMatBox(parent, "FeederCanalBed", ExpandPos(4.2f, 0.02f, -1.2f), new Vector3(0.75f * ModelScale, 0.14f, 4.4f * Spread), _stonePbr!, rotY: 11.3f);
         AddMatBox(parent, "MainCanalBed", ExpandPos(3.8f, 0.02f, 7.2f), new Vector3(0.75f * ModelScale, 0.14f, 12.8f * Spread), _stonePbr!);
+        AddMatBox(parent, "PondBrookBed", ExpandPos(3.32f, 0.02f, 14.6f), new Vector3(0.68f * ModelScale, 0.14f, 2.5f * Spread), _stonePbr!, rotY: -25.4f);
 
         var canalShaderMat = PbrMaterialFactory.CreateRiverWaterShader();
-        canalShaderMat.SetShaderParameter("flow_speed", 0.55f);
-        canalShaderMat.SetShaderParameter("wave_scale", 9.0f);
+        canalShaderMat.SetShaderParameter("flow_speed", 0.72f);
+        canalShaderMat.SetShaderParameter("wave_scale", 7.8f);
+        canalShaderMat.SetShaderParameter("streak_strength", 0.65f);
         result.CanalWaterShaderMat = canalShaderMat;
 
         var canalWaterSt = new SurfaceTool();
@@ -1175,7 +1342,8 @@ public static class DioramaBuilder
         {
             new Vector2(4.6f * Spread, -3.2f * Spread),
             new Vector2(3.8f * Spread, 0.8f * Spread),
-            new Vector2(3.8f * Spread, 13.6f * Spread)
+            new Vector2(3.8f * Spread, 13.6f * Spread),
+            new Vector2(2.85f * Spread, 15.6f * Spread)
         };
         float uvY = 0f;
         for (var s = 0; s < canalPts.Length - 1; s++)
@@ -1240,7 +1408,7 @@ public static class DioramaBuilder
         {
             ("gunes_teraslari", "Güneş Terasları", 3, ExpandPos(11.0f, 0.35f, 9.5f)),
             ("cinar_avlusu", "Çınar Avlusu", 5, ExpandPos(-11.2f, 0.35f, 10.2f)),
-            ("degirmen_deresi", "Değirmen Deresi", 7, ExpandPos(6.4f, 0.35f, -5.2f)),
+            ("degirmen_deresi", "Değirmen Deresi", 7, ExpandPos(10.8f, 0.35f, -4.8f)),
             ("zeytin_tepesi", "Zeytin Tepesi", 9, ExpandPos(-21.2f, 1.0f, -12.0f)),
             ("sis_bahceleri", "Sis Bahçeleri", 11, ExpandPos(-1.6f, 1.45f, -3.2f)),
             ("pazar_meydani", "Pazar Meydanı", 13, ExpandPos(10.0f, 0.35f, 3.6f)),
@@ -1362,67 +1530,122 @@ public static class DioramaBuilder
         }
         RegisterActionSpot(parent, result, "orchard", "Elma Bahçesi", ExpandPos(16.5f, 0.76f, 15.6f), 4.6f, 6.2f, "🍎 Elma", new Color("#FFB0C4"));
 
-        // Balık Göleti (Interactive Fishing Pond)
-        var pondPos = ExpandPos(1.5f, 0.03f, 14.4f);
+        // Enlarged Scenic Balık Göleti (Interactive First-Person Fishing Pond fed by the irrigation canal)
+        var pondPos = ExpandPos(1.6f, 0.03f, 17.4f);
         var pond = new Node3D { Name = "StonePond", Position = pondPos, Scale = Vector3.One * ModelScale };
         parent.AddChild(pond);
-        pond.AddChild(new MeshInstance3D { Name = "PondBed", Position = new Vector3(0, -0.02f, 0), Mesh = new CylinderMesh { TopRadius = 2.05f, BottomRadius = 2.15f, Height = 0.10f, RadialSegments = 28 }, MaterialOverride = _stonePbr });
+        pond.AddChild(new MeshInstance3D { Name = "PondBed", Position = new Vector3(0, -0.04f, 0), Mesh = new CylinderMesh { TopRadius = 3.28f, BottomRadius = 3.45f, Height = 0.12f, RadialSegments = 36 }, MaterialOverride = _stonePbr });
         var pondWaterShader = PbrMaterialFactory.CreateRiverWaterShader();
-        pondWaterShader.SetShaderParameter("flow_speed", 0.12f);
-        pondWaterShader.SetShaderParameter("wave_scale", 4.5f);
-        pondWaterShader.SetShaderParameter("shallow_color", new Color(0.32f, 0.78f, 0.84f, 0.86f));
-        pondWaterShader.SetShaderParameter("deep_color", new Color(0.10f, 0.40f, 0.56f, 0.94f));
-        pond.AddChild(new MeshInstance3D { Name = "PondWater", Position = new Vector3(0, 0.05f, 0), Mesh = new CylinderMesh { TopRadius = 1.85f, BottomRadius = 1.85f, Height = 0.08f, RadialSegments = 28 }, MaterialOverride = pondWaterShader });
+        pondWaterShader.SetShaderParameter("flow_speed", 0.18f);
+        pondWaterShader.SetShaderParameter("wave_scale", 5.2f);
+        pondWaterShader.SetShaderParameter("streak_strength", 0.24f);
+        pondWaterShader.SetShaderParameter("shallow_color", new Color(0.20f, 0.72f, 0.80f, 0.86f));
+        pondWaterShader.SetShaderParameter("deep_color", new Color(0.05f, 0.28f, 0.44f, 0.95f));
+        pond.AddChild(new MeshInstance3D { Name = "PondWater", Position = new Vector3(0, 0.06f, 0), Mesh = new CylinderMesh { TopRadius = 2.95f, BottomRadius = 2.95f, Height = 0.08f, RadialSegments = 36 }, MaterialOverride = pondWaterShader });
 
-        // Natural stone boulder rim around pond
-        for (var i = 0; i < 16; i++)
+        // Dense natural stone & mossy boulder rim strictly OUTSIDE the water edge (keeps pond interior clear!)
+        var pondRng = new Random(77);
+        for (var i = 0; i < 24; i++)
         {
-            var ang = i * Mathf.Tau / 16f;
-            if (ang > 2.6f && ang < 3.7f) continue; // Leave opening for wooden fishing dock on west side
-            var rx = Mathf.Cos(ang) * (1.92f + (i % 2) * 0.12f);
-            var rz = Mathf.Sin(ang) * (1.92f + ((i + 1) % 2) * 0.12f);
-            AddMatBox(pond, $"PondStone_{i}", new Vector3(rx, 0.08f, rz), new Vector3(0.55f + (i % 3) * 0.14f, 0.24f + (i % 2) * 0.10f, 0.48f), _stonePbr!, rotY: Mathf.RadToDeg(ang));
+            var ang = i * Mathf.Tau / 24f;
+            if (ang > 2.68f && ang < 3.60f) continue; // Opening for wooden fishing dock on west bank
+            if (ang > 5.05f && ang < 5.55f) continue; // Opening for incoming canal brook on north-east bank
+            var rx = Mathf.Cos(ang) * (3.22f + (i % 2) * 0.14f);
+            var rz = Mathf.Sin(ang) * (3.22f + ((i + 1) % 2) * 0.14f);
+            AddMatBox(pond, $"PondStone_{i}", new Vector3(rx, 0.10f, rz), new Vector3(0.58f + (i % 3) * 0.12f, 0.24f + (i % 2) * 0.10f, 0.48f), _stonePbr!, rotY: Mathf.RadToDeg(ang));
+            if (i % 4 == 0)
+            {
+                GlbHelper.Spawn(pond, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", new Vector3(rx * 1.16f, 0.05f, rz * 1.16f), Vector3.One * (0.24f + (float)pondRng.NextDouble() * 0.09f), rotYDeg: (float)pondRng.Next(0, 360));
+            }
+            if (i % 3 == 1)
+            {
+                GlbHelper.Spawn(pond, "res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(rx * 1.14f, 0.05f, rz * 1.14f), Vector3.One * 0.62f, rotYDeg: (float)pondRng.Next(0, 360));
+            }
         }
-        GlbHelper.Spawn(pond, "res://assets/models/realistic/rock_moss_set_01/rock_moss_set_01.gltf", new Vector3(1.75f, 0.05f, -0.95f), Vector3.One * 0.45f, rotYDeg: 40f);
-        GlbHelper.Spawn(pond, "res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(1.55f, 0.05f, 1.35f), Vector3.One * 0.65f, rotYDeg: 25f);
-        GlbHelper.Spawn(pond, "res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(-1.35f, 0.05f, -1.45f), Vector3.One * 0.60f, rotYDeg: 110f);
+        GlbHelper.Spawn(pond, "res://assets/models/realistic/boulder_01/boulder_01.gltf", new Vector3(3.45f, 0.06f, -1.85f), Vector3.One * 0.28f, rotYDeg: 35f);
+        GlbHelper.Spawn(pond, "res://assets/models/realistic/boulder_01/boulder_01.gltf", new Vector3(3.35f, 0.06f, 1.95f), Vector3.One * 0.28f, rotYDeg: 140f);
 
-        // Wooden mini fishing dock + stool + basket + propped fishing rod
-        AddMatBox(pond, "PondDock", new Vector3(-1.82f, 0.18f, 0), new Vector3(1.15f, 0.08f, 0.85f), _oakPbr!);
-        AddMatBox(pond, "PondDockPostL", new Vector3(-1.35f, 0.10f, -0.34f), new Vector3(0.09f, 0.34f, 0.09f), _oakDarkPbr!);
-        AddMatBox(pond, "PondDockPostR", new Vector3(-1.35f, 0.10f, 0.34f), new Vector3(0.09f, 0.34f, 0.09f), _oakDarkPbr!);
-        AddCylinder(pond, "FishingStool", new Vector3(-2.05f, 0.30f, 0.16f), 0.16f, 0.20f, new Color("#8E5D38"));
-        AddCylinder(pond, "FishBasket", new Vector3(-1.62f, 0.32f, -0.22f), 0.14f, 0.18f, new Color("#B8884A"));
-        AddMatBox(pond, "FishingRod", new Vector3(-1.15f, 0.44f, -0.26f), new Vector3(1.15f, 0.035f, 0.035f), _oakDarkPbr!, rotZ: 28f);
+        // Spacious Wooden Fishing Dock + back-corner lantern + stool + bucket (kova) + bait box & jar (yem) + resting fishing rod
+        AddMatBox(pond, "PondDock", new Vector3(-2.65f, 0.20f, 0), new Vector3(2.05f, 0.09f, 1.65f), _oakPbr!);
+        foreach (var dx in new[] { -3.48f, -1.80f })
+            foreach (var dz in new[] { -0.68f, 0.68f })
+                AddMatBox(pond, $"PondDockPost_{dx:0.0}_{dz:0.0}", new Vector3(dx, 0.12f, dz), new Vector3(0.11f, 0.42f, 0.11f), _oakDarkPbr!);
 
-        // Lily pads with lotus blossoms
-        AddCylinder(pond, "LilyPad1", new Vector3(-0.35f, 0.10f, 0.45f), 0.24f, 0.03f, ForestGreen);
-        AddSphere(pond, "Lotus1", new Vector3(-0.35f, 0.14f, 0.45f), 0.08f, new Color("#F7A8C4"));
-        AddCylinder(pond, "LilyPad2", new Vector3(0.55f, 0.10f, -0.42f), 0.22f, 0.03f, MeadowGreen);
-        AddSphere(pond, "Lotus2", new Vector3(0.55f, 0.14f, -0.42f), 0.07f, new Color("#FFF5EE"));
+        // Warm wooden dock lantern post placed cleanly at far back-left corner (clear of first-person camera!)
+        AddMatBox(pond, "DockLanternPost", new Vector3(-3.45f, 0.65f, -0.72f), new Vector3(0.08f, 0.90f, 0.08f), _oakDarkPbr!);
+        GlbHelper.Spawn(pond, "res://assets/models/realistic/wooden_lantern_01/wooden_lantern_01.gltf", new Vector3(-3.45f, 1.08f, -0.72f), Vector3.One * 0.78f);
 
-        // 3 swimming fish circling gently in the pond
-        for (var f = 0; f < 3; f++)
+        AddCylinder(pond, "FishingStool", new Vector3(-3.32f, 0.34f, 0.42f), 0.18f, 0.22f, new Color("#8E5D38"));
+        AddCylinder(pond, "FishBasket", new Vector3(-3.18f, 0.36f, -0.58f), 0.16f, 0.22f, new Color("#B8884A"));
+
+        // Wooden Bucket (kova) with visible water fill right in front-left of the angler!
+        GlbHelper.Spawn(pond, "res://assets/models/realistic/wooden_bucket_01/wooden_bucket_01.gltf", new Vector3(-2.00f, 0.25f, -0.44f), Vector3.One * 1.15f);
+        pond.AddChild(new MeshInstance3D { Name = "DockBucketWater", Position = new Vector3(-2.00f, 0.56f, -0.44f), Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.16f, Height = 0.03f, RadialSegments = 14 }, MaterialOverride = PbrMaterialFactory.CreateWater(RiverBlue, 0.94f) });
+
+        // Bait Box & Earthworm Jar (yem) right next to the bucket, clearly visible in first-person view!
+        GlbHelper.Spawn(pond, "res://assets/models/realistic/wooden_crate_01/wooden_crate_01.gltf", new Vector3(-2.02f, 0.25f, -0.02f), Vector3.One * 0.52f, rotYDeg: 18f);
+        AddCylinder(pond, "BaitJar", new Vector3(-2.14f, 0.34f, -0.26f), 0.11f, 0.19f, new Color("#C86E48"));
+        AddSphere(pond, "BaitSoil", new Vector3(-2.14f, 0.44f, -0.26f), 0.09f, new Color("#5E3D22"));
+        AddMatBox(pond, "BaitWorm1", new Vector3(-2.12f, 0.50f, -0.24f), new Vector3(0.095f, 0.022f, 0.022f), new StandardMaterial3D { AlbedoColor = new Color("#E68B82") }, rotY: 28f);
+        AddMatBox(pond, "BaitWorm2", new Vector3(-2.17f, 0.50f, -0.28f), new Vector3(0.085f, 0.020f, 0.020f), new StandardMaterial3D { AlbedoColor = new Color("#D97A70") }, rotY: -35f);
+
+        result.PondRestingRod = AddMatBox(pond, "FishingRod", new Vector3(-1.42f, 0.52f, -0.34f), new Vector3(1.35f, 0.036f, 0.036f), _oakDarkPbr!, rotZ: 28f);
+
+        // Lily pads with lotus blossoms across the enlarged pond
+        AddCylinder(pond, "LilyPad1", new Vector3(-0.35f, 0.11f, 0.85f), 0.28f, 0.03f, ForestGreen);
+        AddSphere(pond, "Lotus1", new Vector3(-0.35f, 0.15f, 0.85f), 0.09f, new Color("#F7A8C4"));
+        AddCylinder(pond, "LilyPad2", new Vector3(0.95f, 0.11f, -0.75f), 0.26f, 0.03f, MeadowGreen);
+        AddSphere(pond, "Lotus2", new Vector3(0.95f, 0.15f, -0.75f), 0.085f, new Color("#FFF5EE"));
+        AddCylinder(pond, "LilyPad3", new Vector3(0.45f, 0.11f, 1.35f), 0.24f, 0.03f, ForestGreen);
+        AddCylinder(pond, "LilyPad4", new Vector3(-0.85f, 0.11f, -1.25f), 0.25f, 0.03f, OliveGreen);
+        AddSphere(pond, "Lotus4", new Vector3(-0.85f, 0.15f, -1.25f), 0.08f, new Color("#FFE699"));
+
+        // 5 swimming fish (koi, carp, trout) circling smoothly at varied depths & radii
+        for (var f = 0; f < 5; f++)
         {
-            var fishPivot = new Node3D { Name = $"PondFishPivot_{f}", Position = new Vector3(0, 0.08f, 0), RotationDegrees = new Vector3(0, f * 120f, 0) };
+            var fishPivot = new Node3D { Name = $"PondFishPivot_{f}", Position = new Vector3(0, 0.09f, 0), RotationDegrees = new Vector3(0, f * 72f, 0) };
             pond.AddChild(fishPivot);
-            var fish = new Node3D { Name = $"PondFish_{f}", Position = new Vector3(0.75f + f * 0.24f, 0, 0) };
+            var fish = new Node3D { Name = $"PondFish_{f}", Position = new Vector3(0.85f + f * 0.34f, 0, 0) };
             fishPivot.AddChild(fish);
-            var fishColor = f switch { 0 => new Color("#E87A3E"), 1 => new Color("#F2A83B"), _ => new Color("#D95B43") };
-            AddSphere(fish, "Body", Vector3.Zero, 0.08f, fishColor);
-            AddMatBox(fish, "Tail", new Vector3(0, 0, -0.10f), new Vector3(0.03f, 0.08f, 0.09f), new StandardMaterial3D { AlbedoColor = fishColor });
+            var fishColor = f switch
+            {
+                0 => new Color("#E87A3E"),
+                1 => new Color("#F2A83B"),
+                2 => new Color("#D95B43"),
+                3 => new Color("#F4F1EA"),
+                _ => new Color("#5E8C9E")
+            };
+            AddSphere(fish, "Body", Vector3.Zero, 0.095f + (f % 2) * 0.02f, fishColor);
+            AddMatBox(fish, "Tail", new Vector3(0, 0, -0.12f), new Vector3(0.035f, 0.09f, 0.11f), new StandardMaterial3D { AlbedoColor = fishColor });
             result.PondFishNodes.Add(fishPivot);
         }
         var ripple = new MeshInstance3D
         {
             Name = "PondRippleRing",
-            Position = new Vector3(0.15f, 0.095f, -0.08f),
-            Mesh = new TorusMesh { InnerRadius = 0.24f, OuterRadius = 0.28f, Rings = 16, RingSegments = 8 },
+            Position = new Vector3(0.25f, 0.105f, -0.12f),
+            Mesh = new TorusMesh { InnerRadius = 0.26f, OuterRadius = 0.30f, Rings = 18, RingSegments = 8 },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.98f, 1.0f, 0.55f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.15f }
         };
         pond.AddChild(ripple);
         result.PondRippleRing = ripple;
-        RegisterActionSpot(parent, result, "fishing_pond", "Balık Göleti", pondPos, 4.6f, 3.8f, "🎣 Gölet", new Color("#7EE8FA"));
+
+        var ripple2 = new MeshInstance3D
+        {
+            Name = "PondRippleRing2",
+            Position = new Vector3(1.15f, 0.105f, 0.72f),
+            Mesh = new TorusMesh { InnerRadius = 0.22f, OuterRadius = 0.26f, Rings = 16, RingSegments = 8 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.98f, 1.0f, 0.45f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.15f }
+        };
+        pond.AddChild(ripple2);
+        result.PondRippleRing2 = ripple2;
+
+        // First-person eye-view anchor coordinates positioned so player clearly sees bucket, bait, open pond & rod!
+        result.PondDockEyePos = pondPos + new Vector3(-3.35f * ModelScale, 2.20f, 0.18f * ModelScale);
+        result.PondLookTarget = pondPos + new Vector3(-0.35f * ModelScale, -0.15f, -0.10f * ModelScale);
+        result.PondWaterSurfaceCenter = pondPos + new Vector3(0.15f * ModelScale, 0.11f * ModelScale, -0.08f * ModelScale);
+        result.PondWaterSurfaceY = pondPos.Y + 0.11f * ModelScale;
+
+        RegisterActionSpot(parent, result, "fishing_pond", "Balık Göleti", pondPos, 6.2f, 4.4f, "🎣 Balık Göleti", new Color("#7EE8FA"));
 
         BuildOrganicTree(parent, "GiantCinarTree", ExpandPos(-18.5f, 0, 7.2f), "oak", 1.48f, 25f);
     }

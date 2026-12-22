@@ -52,7 +52,9 @@ public partial class FarmValleyController : Node3D
     private ResponsiveHudController _hud = null!;
     private IsometricCameraRig _cameraRig = null!;
     private FarmerCharacter _farmer = null!;
+    private FishingViewController _fishingView = null!;
     private CozyAudioFeedback _audio = null!;
+    private bool _previewFishing;
     private WorldPopupManager _popups = null!;
     private DirectionalLight3D? _sunLight;
     private int _selectedPlotIndex = -1;
@@ -140,14 +142,19 @@ public partial class FarmValleyController : Node3D
         _diorama = DioramaBuilder.BuildValley(this);
         BuildInteractivePlots();
         _farmer = FarmerCharacter.Create(this);
+        _fishingView = new FishingViewController { Name = "FishingView" };
+        AddChild(_fishingView);
 
         _cameraRig = GetNode<IsometricCameraRig>("IsometricCameraRig");
         _sunLight = GetNodeOrNull<DirectionalLight3D>("SunLight");
         _hud = GetNode<ResponsiveHudController>("ResponsiveHud");
+        _cameraRig.IsPointerOverUi = pos => _hud.IsPointOverUi(pos);
         WireHudEvents();
+        WireFishingEvents();
 
         var cliArgs = OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
         _capturePreviewMode = cliArgs.Contains("--capture-preview");
+        _previewFishing = _capturePreviewMode && cliArgs.Contains("--preview-fishing");
         var freshPreview = _capturePreviewMode && cliArgs.Contains("--preview-fresh");
         foreach (var arg in cliArgs)
         {
@@ -172,6 +179,14 @@ public partial class FarmValleyController : Node3D
         RefreshHud();
         if (_previewCam is { } pc)
             _cameraRig.SnapTo(new Vector3(pc.X, 0, pc.Z), pc.Size);
+        if (_previewFishing)
+        {
+            _farmer.Visible = false;
+            if (_diorama.PondRestingRod is not null) _diorama.PondRestingRod.Visible = false;
+            _hud.SetFishingModeVisible(true);
+            _fishingView.Enter("fishing_pond", "Balık Göleti", _diorama.PondDockEyePos, _diorama.PondLookTarget, _diorama.PondWaterSurfaceCenter, _diorama.PondWaterSurfaceY);
+            _fishingView.ForceCastPreview();
+        }
         TelemetryService.LogEvent(TelemetryLogPath, "Session", $"Started at Level {_progression.Level}, Gold {_progression.Gold}");
     }
 
@@ -179,6 +194,7 @@ public partial class FarmValleyController : Node3D
     {
         var dt = (float)delta;
         _ambientTime += delta;
+        _cameraRig.InputBlocked = _hud.IsModalOpen || _fishingView.IsActive;
         if (_diorama.WindmillBlades is not null)
             _diorama.WindmillBlades.RotateX(-dt * 0.72f);
         if (_diorama.WaterWheel is not null)
@@ -198,8 +214,14 @@ public partial class FarmValleyController : Node3D
         if (_diorama.PondRippleRing is not null)
         {
             var rCycle = (float)(_ambientTime % 2.2) / 2.2f;
-            var rScale = 0.65f + rCycle * 1.35f;
+            var rScale = 0.65f + rCycle * 1.45f;
             _diorama.PondRippleRing.Scale = new Vector3(rScale, 1.0f, rScale);
+        }
+        if (_diorama.PondRippleRing2 is not null)
+        {
+            var rCycle2 = (float)((_ambientTime + 1.1) % 2.6) / 2.6f;
+            var rScale2 = 0.55f + rCycle2 * 1.35f;
+            _diorama.PondRippleRing2.Scale = new Vector3(rScale2, 1.0f, rScale2);
         }
         for (var f = 0; f < _diorama.PondFishNodes.Count; f++)
             _diorama.PondFishNodes[f].RotateY(dt * (0.42f + f * 0.14f));
@@ -364,11 +386,81 @@ public partial class FarmValleyController : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey esc && esc.Pressed && !esc.Echo && esc.Keycode == Key.Escape && _fishingView.IsActive)
+        {
+            _fishingView.Exit(_cameraRig.Camera);
+            return;
+        }
         if (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
         {
-            if (_cameraRig.IsGestureActive || _hud.IsModalOpen) return;
+            if (_cameraRig.IsGestureActive || _hud.IsModalOpen || _fishingView.IsActive) return;
             TryInteractAtScreenPos(mb.Position);
         }
+    }
+
+    private void WireFishingEvents()
+    {
+        _hud.FishingActionRequested += () => _fishingView.TriggerPrimaryAction();
+        _hud.FishingExitRequested += () => _fishingView.Exit(_cameraRig.Camera);
+        _fishingView.UiUpdated += (status, btnText, color, enabled) => _hud.UpdateFishingUi(status, btnText, color, enabled);
+        _fishingView.SplashRequested += pos => SpawnWaterSplash(pos);
+        _fishingView.ChimeRequested += () => _audio.PlayWaterChime();
+        _fishingView.Exited += () =>
+        {
+            _farmer.Visible = true;
+            if (_diorama.PondRestingRod is not null) _diorama.PondRestingRod.Visible = true;
+            _hud.SetFishingModeVisible(false);
+            _cameraRig.InputBlocked = _hud.IsModalOpen;
+            RefreshHud();
+        };
+        _fishingView.FishCaught += spotId =>
+        {
+            if (!_backpack.CanFitAll(1))
+            {
+                _hud.ShowToast("Sırt çantası dolu; balığı ambara aktardıktan sonra tekrar dene!");
+                return;
+            }
+            var goldReward = spotId == "fishing_pond" ? 15 : 12;
+            var xpReward = spotId == "fishing_pond" ? 18 : 14;
+            _backpack.TryAddAll("trout", 1);
+            _progression.AddGold(goldReward);
+            _progression.AddEarnedXp(xpReward, _catalog.Levels);
+            var popupPos = spotId == "fishing_pond" ? _diorama.PondWaterSurfaceCenter : _diorama.PierWaterSurfaceCenter;
+            _popups.Spawn(popupPos, $"+1 Alabalık (+{goldReward}A, +{xpReward} XP)", new Color("#7EE8FA"));
+            _hud.ShowToast($"🎣 +1 Nehir Alabalığı (+{goldReward}A, +{xpReward} XP)");
+            RefreshHud();
+            SaveGame();
+        };
+    }
+
+    private void EnterFirstPersonFishing(string spotId)
+    {
+        if (GuardReadOnlyVisit()) return;
+        _hud.CloseAllPopups();
+        _selectedPlotIndex = -1;
+        UpdateSelectionRings();
+
+        var isPond = spotId == "fishing_pond";
+        var walkPos = isPond
+            ? new Vector3(_diorama.PondDockEyePos.X, 0f, _diorama.PondDockEyePos.Z)
+            : new Vector3(_diorama.PierDockEyePos.X - 0.6f, 0f, _diorama.PierDockEyePos.Z);
+        var eyePos = isPond ? _diorama.PondDockEyePos : _diorama.PierDockEyePos;
+        var lookTarget = isPond ? _diorama.PondLookTarget : _diorama.PierLookTarget;
+        var waterCenter = isPond ? _diorama.PondWaterSurfaceCenter : _diorama.PierWaterSurfaceCenter;
+        var waterY = isPond ? _diorama.PondWaterSurfaceY : _diorama.PierWaterSurfaceY;
+        var label = isPond ? "Balık Göleti" : "Ahşap İskele";
+
+        void StartView()
+        {
+            _farmer.Visible = false;
+            if (_diorama.PondRestingRod is not null) _diorama.PondRestingRod.Visible = !isPond;
+            _hud.SetFishingModeVisible(true);
+            _cameraRig.InputBlocked = true;
+            _fishingView.Enter(spotId, label, eyePos, lookTarget, waterCenter, waterY);
+        }
+
+        if (_capturePreviewMode) StartView();
+        else _farmer.WalkTo(walkPos, performWorkAction: false, onArrive: StartView);
     }
 
     private void WireHudEvents()
@@ -1338,32 +1430,11 @@ public partial class FarmValleyController : Node3D
                 break;
 
             case "pier":
-                status = _pierFishingCooldown <= 0
-                    ? "Nehir berrak! Olta atıp alabalık yakalayabilirsin."
-                    : $"Yeni balık sürüsü bekleniyor ({_pierFishingCooldown:0} sn)";
-                actions.Add(new ContextualActionItem("🎣 Olta At (+1 Alabalık)", new Color("#2694B8"), () =>
+                status = "Nehir berrak! Çiftçinin gözünden bakıp olta atabilirsin. Kova ve yem iskelede hazır.";
+                actions.Add(new ContextualActionItem("👁🎣 Balık Tut (Gözünden)", new Color("#2694B8"), () =>
                 {
-                    if (GuardReadOnlyVisit() || _pierFishingCooldown > 0) return;
-                    if (!_backpack.CanFitAll(1))
-                    {
-                        _hud.ShowToast("Sırt çantası dolu; önce ambara aktar!");
-                        return;
-                    }
-                    void CatchFish()
-                    {
-                        _pierFishingCooldown = 60.0;
-                        _backpack.TryAddAll("trout", 1);
-                        _progression.AddGold(10);
-                        _progression.AddEarnedXp(14, _catalog.Levels);
-                        SpawnWaterSplash(spot.WorldPos + new Vector3(1.2f, 0.2f, 0));
-                        _audio.PlayWaterChime();
-                        _popups.Spawn(spot.WorldPos, "+1 Alabalık (+10A, +14 XP)", new Color("#7EE8FA"));
-                        HandleBuildingClick(spot);
-                        RefreshHud();
-                    }
-                    if (_capturePreviewMode) CatchFish();
-                    else _farmer.WalkTo(spot.WorldPos, performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: CatchFish);
-                }, Enabled: _pierFishingCooldown <= 0));
+                    EnterFirstPersonFishing("pier");
+                }));
                 break;
 
             case "farm_bell":
@@ -1395,32 +1466,11 @@ public partial class FarmValleyController : Node3D
                 break;
 
             case "fishing_pond":
-                status = _pondFishingCooldown <= 0
-                    ? "Gölet sakin! Olta atıp gölet balığı yakalayabilirsin."
-                    : $"Gölette balıklar dinleniyor ({_pondFishingCooldown:0} sn)";
-                actions.Add(new ContextualActionItem("🎣 Gölette Balık Tut (+15A)", new Color("#2694B8"), () =>
+                status = "Büyük balık göleti! İskelede kova ve yem hazır. Çiftçinin gözünden balık tut!";
+                actions.Add(new ContextualActionItem("👁🎣 Balık Tut (Gözünden)", new Color("#2694B8"), () =>
                 {
-                    if (GuardReadOnlyVisit() || _pondFishingCooldown > 0) return;
-                    if (!_backpack.CanFitAll(1))
-                    {
-                        _hud.ShowToast("Sırt çantası dolu; önce ambara aktar!");
-                        return;
-                    }
-                    void CatchPondFish()
-                    {
-                        _pondFishingCooldown = 45.0;
-                        _backpack.TryAddAll("trout", 1);
-                        _progression.AddGold(15);
-                        _progression.AddEarnedXp(18, _catalog.Levels);
-                        SpawnWaterSplash(spot.WorldPos + new Vector3(0.4f, 0.2f, 0));
-                        _audio.PlayWaterChime();
-                        _popups.Spawn(spot.WorldPos, "+1 Sazan/Alabalık (+15A, +18 XP)", new Color("#7EE8FA"));
-                        HandleBuildingClick(spot);
-                        RefreshHud();
-                    }
-                    if (_capturePreviewMode) CatchPondFish();
-                    else _farmer.WalkTo(spot.WorldPos + new Vector3(-3.8f, 0, 0), performWorkAction: true, workTool: FarmerWorkTool.Harvest, onArrive: CatchPondFish);
-                }, Enabled: _pondFishingCooldown <= 0));
+                    EnterFirstPersonFishing("fishing_pond");
+                }));
                 break;
 
             case "orchard":

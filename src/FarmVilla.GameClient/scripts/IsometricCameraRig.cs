@@ -19,14 +19,26 @@ public partial class IsometricCameraRig : Node3D
 
     public Camera3D? Camera { get; private set; }
     public bool IsGestureActive => _touchMoved || _touchPoints.Count >= 2;
+    public bool InputBlocked { get; set; }
+    public System.Func<Vector2, bool>? IsPointerOverUi { get; set; }
 
     private bool _isDragging;
+    private bool _touchStartedOnUi;
     private Vector2 _touchStartPos;
     private bool _touchMoved;
     private readonly System.Collections.Generic.Dictionary<int, Vector2> _touchPoints = new();
     private float _lastPinchDistance;
     private Vector3 _targetPos;
     private float _targetOrthoSize = 36.0f;
+
+    public void CancelActiveGestures()
+    {
+        _isDragging = false;
+        _touchStartedOnUi = false;
+        _touchMoved = false;
+        _touchPoints.Clear();
+        _lastPinchDistance = 0f;
+    }
 
     public override void _Ready()
     {
@@ -51,6 +63,12 @@ public partial class IsometricCameraRig : Node3D
 
     public override void _Process(double delta)
     {
+        if (InputBlocked)
+        {
+            CancelActiveGestures();
+            return;
+        }
+
         var dt = (float)delta;
         var inputDir = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) inputDir.Y -= 1;
@@ -76,11 +94,20 @@ public partial class IsometricCameraRig : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (Camera is null) return;
+        if (Camera is null || InputBlocked)
+        {
+            CancelActiveGestures();
+            return;
+        }
 
         switch (@event)
         {
             case InputEventMouseButton mb:
+                if (IsPointerOverUi?.Invoke(mb.Position) == true)
+                {
+                    if (!mb.Pressed) _isDragging = false;
+                    break;
+                }
                 if (mb.ButtonIndex == MouseButton.Right || mb.ButtonIndex == MouseButton.Middle)
                 {
                     _isDragging = mb.Pressed;
@@ -103,6 +130,10 @@ public partial class IsometricCameraRig : Node3D
             case InputEventScreenTouch st:
                 if (st.Pressed)
                 {
+                    if (_touchPoints.Count == 0)
+                        _touchStartedOnUi = IsPointerOverUi?.Invoke(st.Position) == true;
+                    if (_touchStartedOnUi)
+                        break;
                     _touchPoints[st.Index] = st.Position;
                     if (_touchPoints.Count == 1)
                     {
@@ -114,7 +145,10 @@ public partial class IsometricCameraRig : Node3D
                 {
                     _touchPoints.Remove(st.Index);
                     if (_touchPoints.Count == 0)
+                    {
                         _touchMoved = false;
+                        _touchStartedOnUi = false;
+                    }
                 }
 
                 if (_touchPoints.Count == 2)
@@ -125,6 +159,8 @@ public partial class IsometricCameraRig : Node3D
                 break;
 
             case InputEventScreenDrag sd:
+                if (_touchStartedOnUi)
+                    break;
                 _touchPoints[sd.Index] = sd.Position;
                 if (_touchPoints.Count == 1)
                 {
