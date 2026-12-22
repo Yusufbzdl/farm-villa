@@ -130,6 +130,14 @@ public partial class FarmValleyController
             {
                 _previewIslandArg = arg["--preview-island=".Length..];
             }
+            else if (arg.Equals("--preview-island-repaired", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var isl in FloatingIslandCatalog.All)
+                {
+                    _unlockedIslandIds.Add(isl.Id);
+                    _repairedIslandHouseIds.Add(isl.Id);
+                }
+            }
         }
     }
 
@@ -622,6 +630,7 @@ public partial class FarmValleyController
 
             if (_diorama.InteractivePins.TryGetValue($"island_{def.Id}", out var pin))
             {
+                pin.Visible = !string.Equals(_previewingIslandId, def.Id, StringComparison.OrdinalIgnoreCase);
                 pin.Text = unlocked
                     ? (repaired ? $"☁ {def.DisplayName} ✓" : $"☁ {def.DisplayName} (Evi Onar)")
                     : $"☁ {def.DisplayName} (Önizle)";
@@ -655,7 +664,8 @@ public partial class FarmValleyController
         _hud.SetSideShortcutsVisible(false);
 
         var unlocked = _unlockedIslandIds.Contains(def.Id);
-        var targetOrtho = unlocked ? 48.0f : 34.0f;
+        var targetOrtho = unlocked ? 43.0f : 34.0f;
+        ApplyIslandVisualStates();
         var focusTarget = new Vector3(pos.X, pos.Y, pos.Z);
         if (snapCamera)
             _cameraRig.SnapTo(focusTarget, targetOrtho);
@@ -672,6 +682,7 @@ public partial class FarmValleyController
     private void OnExitIslandPreviewRequested()
     {
         _previewingIslandId = null;
+        ApplyIslandVisualStates();
         _featureHub.HideIslandPreviewBanner();
         _hud.SetSideShortcutsVisible(true);
         _cameraRig.FocusOn(new Vector3(-2.6f * 2.4f, 0, 1.2f * 2.4f));

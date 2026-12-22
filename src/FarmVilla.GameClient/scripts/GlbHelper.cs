@@ -134,6 +134,26 @@ public static class GlbHelper
             ApplyWindSway(child, swayStrength, leavesOnly);
     }
 
+    /// <summary>Tints foliage/leaf surfaces of stylized GLB trees while keeping bark/trunk natural and applying subtle wind sway.</summary>
+    public static void TintFoliage(Node node, Color canopyTint, float swayStrength = 0.045f)
+    {
+        if (node is MeshInstance3D mi && mi.Mesh is not null)
+        {
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                var mat = mi.GetActiveMaterial(i) as StandardMaterial3D ?? mi.Mesh.SurfaceGetMaterial(i) as StandardMaterial3D;
+                if (mat is null) continue;
+                var mName = (mat.ResourceName ?? string.Empty).ToLowerInvariant();
+                if (mName.Contains("wood") || mName.Contains("bark") || mName.Contains("trunk") || mName.Contains("dirt"))
+                    continue;
+                var copy = PbrMaterialFactory.CreateWindSwayMaterial(mat.AlbedoTexture, mat.NormalTexture, canopyTint, swayStrength);
+                mi.SetSurfaceOverrideMaterial(i, copy);
+            }
+        }
+        foreach (Node child in node.GetChildren())
+            TintFoliage(child, canopyTint, swayStrength);
+    }
+
     public static bool TryPlayAnimation(Node node, string? preferred = null)
     {
         if (node is AnimationPlayer ap)

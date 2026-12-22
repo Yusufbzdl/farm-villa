@@ -181,7 +181,7 @@ public static class DioramaBuilder
         // Mountains, rivers, aqueduct, bridges, and fishing pond are STRICTLY excluded from movable structures.
         (string Id, string NodeName)[] movableMap =
         {
-            ("farmhouse", "MainFarmhouse"),
+            ("farmhouse", "Farmhouse"),
             ("warehouse", "WarehouseBarn"),
             ("bakery", "StoneBakery"),
             ("well", "StoneWell"),
@@ -213,21 +213,27 @@ public static class DioramaBuilder
         // Each island starts compact in locked/preview state (0.62x) and expands to full farm scale (1.0x) on unlock.
         (string Id, Vector3 Pos, Color AccentRoof, Color AccentRoofDark)[] layout =
         {
-            ("orange_island", ExpandPos(-72f, 3.0f, 18f),  new Color("#E06D2B"), new Color("#B34F1A")),
-            ("cherry_island", ExpandPos(-60f, 3.5f, -64f), new Color("#C44B6E"), new Color("#93324F")),
-            ("mango_island",  ExpandPos(80f, 3.2f, -14f),  new Color("#229BB5"), new Color("#18748A"))
+            ("orange_island", ExpandPos(-80f, 3.0f, 20f),  new Color("#E06D2B"), new Color("#B34F1A")),
+            ("cherry_island", ExpandPos(-64f, 3.5f, -68f), new Color("#C44B6E"), new Color("#93324F")),
+            ("mango_island",  ExpandPos(84f, 3.2f, -16f),  new Color("#229BB5"), new Color("#18748A"))
         };
 
-        var rockUnderMat = PbrMaterialFactory.Create("stone_wall", new Color("#7D766B"), 0.25f, 0.94f, 1.0f);
-        var rockDarkMat = PbrMaterialFactory.Create("stone_wall", new Color("#5E584F"), 0.2f, 0.96f, 0.9f);
-        var soilMat = new StandardMaterial3D { AlbedoColor = new Color("#5E432C"), Roughness = 0.95f };
-        var pathStoneMat = PbrMaterialFactory.Create("stone_wall", new Color("#B9AE9A"), 0.25f, 0.9f, 0.7f);
-        var mossMat = new StandardMaterial3D { AlbedoColor = new Color("#4F733A"), Roughness = 0.92f };
-        var cloudMat = new StandardMaterial3D
+        var rockUnderMat = PbrMaterialFactory.Create("stone_wall", new Color("#7D766B"), 0.42f, 0.94f, 1.15f);
+        var rockDarkMat = PbrMaterialFactory.Create("stone_wall", new Color("#5E584F"), 0.42f, 0.96f, 1.10f);
+        var soilMat = PbrMaterialFactory.Create("farm_soil", new Color("#8A6546"), 0.65f, 0.95f, 0.95f);
+        var pathStoneMat = PbrMaterialFactory.Create("stone_wall", new Color("#CFC4AE"), 0.48f, 0.88f, 0.85f);
+        var mossMat = PbrMaterialFactory.Create("meadow_grass", new Color("#4F7D38"), 0.28f, 0.92f, 0.72f);
+        var cloudTopMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.97f, 0.98f, 1.0f, 0.90f),
+            AlbedoColor = new Color(1.00f, 0.99f, 0.96f, 0.92f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            Roughness = 0.95f
+            Roughness = 0.94f
+        };
+        var cloudShadeMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.84f, 0.91f, 0.98f, 0.82f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Roughness = 0.96f
         };
 
         const float topRadius = 9.0f;
@@ -270,7 +276,7 @@ public static class DioramaBuilder
             var meadowTint = def.Id == "cherry_island"
                 ? new Color("#6BAE52")
                 : new Color(def.CanopyHex).Lightened(0.20f);
-            var topMat = PbrMaterialFactory.Create("meadow_grass", meadowTint, 0.14f, 0.90f, 0.95f);
+            var topMat = PbrMaterialFactory.Create("meadow_grass", meadowTint, 0.24f, 0.89f, 0.70f);
             island.AddChild(new MeshInstance3D
             {
                 Name = "IslandTopGrass",
@@ -287,17 +293,25 @@ public static class DioramaBuilder
                 MaterialOverride = mossMat
             });
 
-            // Fluffy drifting cloud collar underneath
+            // Sculpted layered cumulus clouds underneath (sunlit warm crowns + cool sky-blue shadows)
             for (var c = 0; c < 7; c++)
             {
                 var ang = c * Mathf.Tau / 7f + 0.25f;
-                island.AddChild(new MeshInstance3D
+                var cloudCluster = new Node3D
                 {
-                    Position = new Vector3(Mathf.Cos(ang) * 6.4f, -4.6f + (c % 2) * 0.75f, Mathf.Sin(ang) * 6.4f),
-                    Scale = new Vector3(1.55f, 0.62f, 1.35f),
-                    Mesh = new SphereMesh { Radius = 1.85f, Height = 2.6f, RadialSegments = 10, Rings = 6 },
-                    MaterialOverride = cloudMat
-                });
+                    Position = new Vector3(Mathf.Cos(ang) * 6.5f, -4.5f + (c % 2) * 0.85f, Mathf.Sin(ang) * 6.5f),
+                    RotationDegrees = new Vector3(0, c * 52f, 0)
+                };
+                island.AddChild(cloudCluster);
+                cloudCluster.AddChild(new MeshInstance3D { Position = new Vector3(0, -0.3f, 0), Scale = new Vector3(1.65f, 0.55f, 1.35f), Mesh = new SphereMesh { Radius = 1.65f, Height = 2.2f, RadialSegments = 12, Rings = 8 }, MaterialOverride = cloudShadeMat });
+                cloudCluster.AddChild(new MeshInstance3D { Position = new Vector3(0.4f, 0.35f, 0.1f), Scale = new Vector3(1.15f, 0.72f, 1.05f), Mesh = new SphereMesh { Radius = 1.35f, Height = 2.0f, RadialSegments = 12, Rings = 8 }, MaterialOverride = cloudTopMat });
+                cloudCluster.AddChild(new MeshInstance3D { Position = new Vector3(-0.9f, 0.15f, -0.2f), Scale = new Vector3(0.95f, 0.62f, 0.9f), Mesh = new SphereMesh { Radius = 1.15f, Height = 1.8f, RadialSegments = 10, Rings = 6 }, MaterialOverride = cloudTopMat });
+            }
+            // Distant soft sky cloud wisps floating lower in the sky sector around the island
+            foreach (var cw in new[] { new Vector3(-13.5f, -8.5f, -6.5f), new Vector3(13.0f, -9.8f, 6.2f), new Vector3(1.5f, -11.2f, 11.8f) })
+            {
+                island.AddChild(new MeshInstance3D { Position = cw, Scale = new Vector3(2.8f, 0.65f, 1.8f), Mesh = new SphereMesh { Radius = 1.6f, Height = 2.2f, RadialSegments = 10, Rings = 6 }, MaterialOverride = cloudShadeMat });
+                island.AddChild(new MeshInstance3D { Position = cw + new Vector3(0.8f, 0.5f, 0.1f), Scale = new Vector3(1.7f, 0.75f, 1.25f), Mesh = new SphereMesh { Radius = 1.25f, Height = 1.8f, RadialSegments = 10, Rings = 6 }, MaterialOverride = cloudTopMat });
             }
 
             // Stepping stone courtyard path connecting house -> garden plots -> fruit trees
@@ -343,22 +357,18 @@ public static class DioramaBuilder
                 (new Vector3(3.1f, 0.31f, -3.2f), 0.66f, 145f)
             };
             var fruitColor = new Color(def.FruitHex);
+            var treeTint = new Color(def.CanopyHex);
             for (var ti = 0; ti < trees.Length; ti++)
             {
-                var tree = BuildOrganicTree(island, $"IslandTree_{def.Id}_{ti}", trees[ti].Pos, "apple", trees[ti].Scale, trees[ti].Yaw);
-                foreach (var m in tree.GetChildren())
-                {
-                    if (m is MeshInstance3D mi && mi.Name.ToString().StartsWith("Canopy_"))
-                        mi.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(def.CanopyHex), Roughness = 0.85f };
-                }
+                BuildOrganicTree(island, $"IslandTree_{def.Id}_{ti}", trees[ti].Pos, "apple", trees[ti].Scale, trees[ti].Yaw, foliageTint: treeTint);
                 foreach (var fp in new[]
                 {
-                    new Vector3(1.12f, 2.75f, 0.65f),
-                    new Vector3(-0.32f, 2.72f, 1.08f),
-                    new Vector3(0.45f, 2.85f, 1.12f),
-                    new Vector3(1.05f, 3.08f, -0.35f),
-                    new Vector3(-0.18f, 3.58f, 0.35f),
-                    new Vector3(0.55f, 3.45f, 0.42f)
+                    new Vector3(1.12f, 2.55f, 0.68f),
+                    new Vector3(-0.38f, 2.52f, 1.05f),
+                    new Vector3(0.45f, 2.75f, 1.12f),
+                    new Vector3(1.02f, 2.98f, -0.35f),
+                    new Vector3(-0.20f, 3.45f, 0.35f),
+                    new Vector3(0.55f, 3.32f, 0.42f)
                 })
                 {
                     AddSphere(island, $"IslandFruit_{ti}_{fp.X:0.0}", trees[ti].Pos + fp * trees[ti].Scale, 0.22f, fruitColor);
@@ -425,18 +435,59 @@ public static class DioramaBuilder
                 foreach (var lz in new[] { -0.14f, 0.14f })
                     AddCylinder(animalRoot, $"Leg_{lx}_{lz}", new Vector3(lx, 0.18f, lz), 0.055f, 0.34f, TimberDark);
 
-            // Cozy decorative garden bench & flower tufts
-            AddMatBox(island, "IslandBenchSeat", new Vector3(-3.8f, 0.62f, 4.4f), new Vector3(1.25f, 0.12f, 0.48f), _oakPbr!, rotY: 32f);
-            AddMatBox(island, "IslandBenchBack", new Vector3(-4.0f, 0.92f, 4.1f), new Vector3(1.25f, 0.44f, 0.10f), _oakDarkPbr!, rotY: 32f);
-            foreach (var flPos in new[] { new Vector3(-0.6f, 0.40f, -4.6f), new Vector3(0.8f, 0.40f, -4.9f), new Vector3(4.8f, 0.40f, -0.6f), new Vector3(-5.8f, 0.40f, -0.2f) })
+            // Cozy real GLTF props, shrubs, ferns, wildflowers & lanterns grounding the entire floating sanctuary
+            GlbHelper.Spawn(island, "res://assets/models/realistic/painted_wooden_bench/painted_wooden_bench.gltf", new Vector3(-3.9f, 0.31f, 4.3f), Vector3.One * 0.85f, rotYDeg: 32f);
+            GlbHelper.Spawn(island, "res://assets/models/realistic/wooden_lantern_01/wooden_lantern_01.gltf", new Vector3(-0.3f, 0.31f, 0.35f), Vector3.One * 1.15f);
+            GlbHelper.Spawn(island, "res://assets/models/realistic/wooden_crate_01/wooden_crate_01.gltf", new Vector3(0.65f, 0.31f, -2.5f), Vector3.One * 0.72f, rotYDeg: 18f);
+            GlbHelper.Spawn(island, "res://assets/models/realistic/wooden_bucket_01/wooden_bucket_01.gltf", new Vector3(0.42f, 0.31f, -1.65f), Vector3.One * 0.82f);
+
+            (string Path, Vector3 Pos, float Scale, float Yaw)[] islandFlora =
             {
-                AddSphere(island, "FlowerBush", flPos, 0.28f, new Color("#3B8435"), 8, 6);
-                AddSphere(island, "FlowerBloom", flPos + new Vector3(0.08f, 0.24f, 0.06f), 0.12f, fruitColor, 8, 6);
-            }
+                ("res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(-5.1f, 0.31f, -1.5f), 0.92f, 25f),
+                ("res://assets/models/realistic/flower_gazania/flower_gazania.gltf", new Vector3(5.8f, 0.31f, -0.8f), 1.15f, 140f),
+                ("res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(-4.6f, 0.31f, 0.4f), 0.85f, 40f),
+                ("res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(1.1f, 0.31f, -4.4f), 0.82f, 195f),
+                ("res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(5.1f, 0.31f, 4.1f), 0.78f, 75f),
+                ("res://assets/models/realistic/flower_gazania/flower_gazania.gltf", new Vector3(-2.6f, 0.31f, 4.8f), 1.05f, 12f),
+                ("res://assets/models/realistic/flower_ursinia/flower_ursinia.gltf", new Vector3(0.6f, 0.31f, 4.6f), 1.05f, 68f),
+                ("res://assets/models/realistic/flower_gazania/flower_gazania.gltf", new Vector3(4.9f, 0.31f, -2.5f), 1.00f, 115f),
+                ("res://assets/models/realistic/flower_ursinia/flower_ursinia.gltf", new Vector3(-0.6f, 0.31f, -4.8f), 1.02f, 210f)
+            };
+            foreach (var fl in islandFlora)
+                GlbHelper.Spawn(island, fl.Path, fl.Pos, Vector3.One * fl.Scale, rotYDeg: fl.Yaw);
+
+            // Soft golden ambiance pollen around the floating island
+            island.AddChild(new GpuParticles3D
+            {
+                Name = "IslandMagicSparkles",
+                Position = new Vector3(0, 1.8f, 0),
+                Amount = 16,
+                Lifetime = 3.8f,
+                ProcessMaterial = new ParticleProcessMaterial
+                {
+                    EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
+                    EmissionSphereRadius = 6.5f,
+                    Direction = new Vector3(0, 0.25f, 0),
+                    Spread = 65f,
+                    InitialVelocityMin = 0.2f,
+                    InitialVelocityMax = 0.55f,
+                    Gravity = Vector3.Zero,
+                    ScaleMin = 0.5f,
+                    ScaleMax = 1.0f
+                },
+                DrawPass1 = new SphereMesh
+                {
+                    Radius = 0.055f,
+                    Height = 0.11f,
+                    RadialSegments = 6,
+                    Rings = 4,
+                    Material = new StandardMaterial3D { AlbedoColor = fruitColor.Lightened(0.45f), EmissionEnabled = true, Emission = fruitColor, EmissionEnergyMultiplier = 1.1f }
+                }
+            });
 
             result.FloatingIslandNodes[def.Id] = island;
             result.FloatingIslandBasePos[def.Id] = item.Pos;
-            RegisterActionSpot(parent, result, $"island_{def.Id}", def.DisplayName, item.Pos, 15.0f, 9.2f, $"☁ {def.DisplayName}", fruitColor);
+            RegisterActionSpot(parent, result, $"island_{def.Id}", def.DisplayName, item.Pos, 15.0f, 14.2f, $"☁ {def.DisplayName}", fruitColor);
         }
     }
 
@@ -485,9 +536,9 @@ public static class DioramaBuilder
         var grp = new Node3D { Name = name, Position = origin };
         parent.AddChild(grp);
 
-        var stoneWallMat = PbrMaterialFactory.Create("stone_wall", new Color("#DCD3C2"), 0.22f, 0.88f, 0.9f);
-        var roofMat = new StandardMaterial3D { AlbedoColor = roofColor, Roughness = 0.78f };
-        var roofDarkMat = new StandardMaterial3D { AlbedoColor = roofDarkColor, Roughness = 0.82f };
+        var stoneWallMat = PbrMaterialFactory.Create("stone_wall", new Color("#E2D9C8"), 0.44f, 0.88f, 1.15f);
+        var roofMat = PbrMaterialFactory.Create("clay_roof", roofColor, 0.62f, 0.76f, 1.15f);
+        var roofDarkMat = PbrMaterialFactory.Create("clay_roof", roofDarkColor, 0.62f, 0.80f, 1.15f);
 
         // Solid dressed stone foundation & warm restored walls
         AddMatBox(grp, "HousePlinth", new Vector3(0, 0.18f, 0), new Vector3(4.6f, 0.36f, 3.8f), _stonePbr!);
@@ -510,14 +561,19 @@ public static class DioramaBuilder
         AddMatBox(grp, "DoorLeaf", new Vector3(0, 1.08f, 1.75f), new Vector3(0.86f, 1.46f, 0.10f), _oakPbr!);
         AddSphere(grp, "DoorKnob", new Vector3(0.28f, 1.05f, 1.83f), 0.06f, WindowGlow);
 
-        // Warm glowing windows on front and side
-        AddEmissiveBox(grp, "WinFrontL", new Vector3(-1.22f, 1.48f, 1.74f), new Vector3(0.72f, 0.72f, 0.08f), WindowGlow);
-        AddEmissiveBox(grp, "WinFrontR", new Vector3(1.22f, 1.48f, 1.74f), new Vector3(0.72f, 0.72f, 0.08f), WindowGlow);
+        // Warm glowing windows with real timber shutters & stone sills
+        foreach (var wx in new[] { -1.22f, 1.22f })
+        {
+            AddEmissiveBox(grp, $"WinFront_{wx}", new Vector3(wx, 1.48f, 1.74f), new Vector3(0.72f, 0.72f, 0.08f), WindowGlow);
+            AddMatBox(grp, $"ShutterL_{wx}", new Vector3(wx - 0.45f, 1.48f, 1.74f), new Vector3(0.18f, 0.74f, 0.09f), _oakDarkPbr!);
+            AddMatBox(grp, $"ShutterR_{wx}", new Vector3(wx + 0.45f, 1.48f, 1.74f), new Vector3(0.18f, 0.74f, 0.09f), _oakDarkPbr!);
+            AddMatBox(grp, $"WindowBox_{wx}", new Vector3(wx, 1.04f, 1.84f), new Vector3(0.82f, 0.16f, 0.22f), _oakDarkPbr!);
+            AddSphere(grp, $"BoxBloom_{wx}", new Vector3(wx - 0.16f, 1.20f, 1.86f), 0.12f, wx < 0 ? new Color("#FF758F") : new Color("#FFD54F"), 8, 6);
+            AddSphere(grp, $"BoxBloomB_{wx}", new Vector3(wx + 0.16f, 1.20f, 1.86f), 0.11f, new Color("#FFFFFF"), 8, 6);
+        }
         AddEmissiveBox(grp, "WinSideE", new Vector3(2.14f, 1.48f, 0f), new Vector3(0.08f, 0.72f, 0.76f), WindowGlow);
-        AddBox(grp, "WindowBoxL", new Vector3(-1.22f, 1.04f, 1.84f), new Vector3(0.78f, 0.16f, 0.22f), TimberDark);
-        AddBox(grp, "WindowBoxR", new Vector3(1.22f, 1.04f, 1.84f), new Vector3(0.78f, 0.16f, 0.22f), TimberDark);
-        AddSphere(grp, "BoxBloomL", new Vector3(-1.22f, 1.20f, 1.86f), 0.12f, new Color("#FF758F"), 8, 6);
-        AddSphere(grp, "BoxBloomR", new Vector3(1.22f, 1.20f, 1.86f), 0.12f, new Color("#FFD54F"), 8, 6);
+        AddMatBox(grp, "PorchLampArm", new Vector3(0.68f, 1.68f, 1.86f), new Vector3(0.12f, 0.08f, 0.28f), _oakDarkPbr!);
+        AddEmissiveBox(grp, "PorchLamp", new Vector3(0.68f, 1.54f, 1.98f), new Vector3(0.16f, 0.20f, 0.16f), WindowGlow);
 
         return grp;
     }
@@ -613,20 +669,20 @@ public static class DioramaBuilder
 
     private static void InitSharedMaterials()
     {
-        _stonePbr = PbrMaterialFactory.Create("stone_wall", Colors.White, 0.22f, 0.88f, 0.65f);
-        _plasterPbr = PbrMaterialFactory.Create("warm_plaster", new Color("#FFF6E6"), 0.22f, 0.86f, 0.45f);
-        _roofPbr = PbrMaterialFactory.Create("clay_roof", new Color("#EA663F"), 0.34f, 0.74f, 0.75f);
-        _roofDarkPbr = PbrMaterialFactory.Create("clay_roof", new Color("#BE4727"), 0.34f, 0.76f, 0.75f);
-        _oakPbr = PbrMaterialFactory.Create("oak_planks", new Color("#C78D56"), 0.34f, 0.82f, 0.65f);
-        _oakDarkPbr = PbrMaterialFactory.Create("oak_planks", new Color("#7D5230"), 0.34f, 0.84f, 0.65f);
-        _barkPbr = PbrMaterialFactory.Create("bark_wood", Colors.White, 0.45f, 0.92f, 0.75f);
+        _stonePbr = PbrMaterialFactory.Create("stone_wall", new Color("#F2ECE0"), 0.42f, 0.88f, 1.15f);
+        _plasterPbr = PbrMaterialFactory.Create("warm_plaster", new Color("#FFF6E4"), 0.36f, 0.86f, 0.72f);
+        _roofPbr = PbrMaterialFactory.Create("clay_roof", new Color("#D45A38"), 0.62f, 0.76f, 1.20f);
+        _roofDarkPbr = PbrMaterialFactory.Create("clay_roof", new Color("#A33F24"), 0.62f, 0.78f, 1.20f);
+        _oakPbr = PbrMaterialFactory.Create("oak_planks", new Color("#C28A54"), 0.52f, 0.82f, 0.95f);
+        _oakDarkPbr = PbrMaterialFactory.Create("oak_planks", new Color("#754B2B"), 0.52f, 0.84f, 0.95f);
+        _barkPbr = PbrMaterialFactory.Create("bark_wood", Colors.White, 0.72f, 0.92f, 1.05f);
     }
 
     private static void BuildTerracesAndCliffs(Node3D parent)
     {
-        var grassMat = PbrMaterialFactory.Create("meadow_grass", new Color("#6FA34B"), 0.08f, 0.92f, 0.48f);
-        var upperGrassMat = PbrMaterialFactory.Create("meadow_grass", new Color("#7BB054"), 0.08f, 0.90f, 0.48f);
-        var goldenPlainMat = PbrMaterialFactory.Create("meadow_grass", new Color("#C4A84E"), 0.08f, 0.90f, 0.45f);
+        var grassMat = PbrMaterialFactory.Create("meadow_grass", new Color("#6CA848"), 0.16f, 0.90f, 0.78f);
+        var upperGrassMat = PbrMaterialFactory.Create("meadow_grass", new Color("#79B552"), 0.16f, 0.89f, 0.78f);
+        var goldenPlainMat = PbrMaterialFactory.Create("meadow_grass", new Color("#C9AB4C"), 0.16f, 0.90f, 0.70f);
 
         AddMatBox(parent, "ValleyBase", ExpandPos(0, -1.6f, 0), new Vector3(108 * Spread, 2.8f * ElevScale, 92 * Spread), _oakDarkPbr!);
         AddMatBox(parent, "LowerMeadow", ExpandPos(0, -0.15f, 0), new Vector3(104 * Spread, 0.3f * ElevScale, 88 * Spread), grassMat);
@@ -1301,15 +1357,29 @@ public static class DioramaBuilder
         var barn = new Node3D { Name = "WarehouseBarn", Position = origin, Scale = Vector3.One * ModelScale };
         parent.AddChild(barn);
 
-        var barnRedMat = PbrMaterialFactory.Create("oak_planks", new Color("#B83E2A"), 0.5f, 0.82f, 1.0f);
+        var barnRedMat = PbrMaterialFactory.Create("oak_planks", new Color("#A63A2A"), 0.68f, 0.82f, 1.25f);
+        var creamTrimMat = PbrMaterialFactory.Create("warm_plaster", new Color("#FAF1DF"), 0.5f, 0.82f, 0.5f);
         AddMatBox(barn, "Base", new Vector3(0, 0.18f, 0), new Vector3(4.2f, 0.36f, 3.4f), _stonePbr!);
         AddMatBox(barn, "Body", new Vector3(0, 1.28f, 0), new Vector3(3.8f, 1.9f, 3.0f), barnRedMat);
-        AddMatBox(barn, "DoubleDoor", new Vector3(1.92f, 0.95f, 0), new Vector3(0.1f, 1.4f, 1.3f), _oakDarkPbr!);
-        var barnRoofMat = PbrMaterialFactory.Create("clay_roof", new Color("#6D442B"), 0.45f, 0.80f, 1.0f);
-        AddGabledRoof(barn, "BarnRoof", 2.22f, 3.8f, 3.0f, 0.96f, 0.34f, barnRoofMat, _oakDarkPbr!, barnRedMat, ridgeAlongX: true);
+        // Classic white/cream barn corner trim & cross-braced double doors + hayloft window
+        foreach (var bx in new[] { -1.91f, 1.91f })
+            foreach (var bz in new[] { -1.51f, 1.51f })
+                AddMatBox(barn, $"CornerTrim_{bx}_{bz}", new Vector3(bx, 1.28f, bz), new Vector3(0.14f, 1.92f, 0.14f), creamTrimMat);
+        AddMatBox(barn, "DoubleDoor", new Vector3(1.92f, 0.98f, 0), new Vector3(0.1f, 1.45f, 1.38f), _oakDarkPbr!);
+        AddMatBox(barn, "DoorFrameTop", new Vector3(1.96f, 1.72f, 0), new Vector3(0.12f, 0.12f, 1.52f), creamTrimMat);
+        AddMatBox(barn, "DoorFrameL", new Vector3(1.96f, 0.98f, -0.70f), new Vector3(0.12f, 1.52f, 0.12f), creamTrimMat);
+        AddMatBox(barn, "DoorFrameR", new Vector3(1.96f, 0.98f, 0.70f), new Vector3(0.12f, 1.52f, 0.12f), creamTrimMat);
+        AddMatBox(barn, "DoorCrossL", new Vector3(1.98f, 0.98f, -0.34f), new Vector3(0.06f, 1.22f, 0.08f), creamTrimMat, rotX: 32f);
+        AddMatBox(barn, "DoorCrossR", new Vector3(1.98f, 0.98f, 0.34f), new Vector3(0.06f, 1.22f, 0.08f), creamTrimMat, rotX: -32f);
+        AddEmissiveBox(barn, "HayloftWin", new Vector3(1.94f, 2.38f, 0), new Vector3(0.08f, 0.42f, 0.56f), WindowGlow);
+        AddMatBox(barn, "HayloftFrame", new Vector3(1.96f, 2.15f, 0), new Vector3(0.14f, 0.08f, 0.68f), creamTrimMat);
+        var barnRoofMat = PbrMaterialFactory.Create("clay_roof", new Color("#6D442B"), 0.68f, 0.78f, 1.25f);
+        AddGabledRoof(barn, "BarnRoof", 2.22f, 3.8f, 3.0f, 0.98f, 0.38f, barnRoofMat, _oakDarkPbr!, barnRedMat, ridgeAlongX: true);
 
         GlbHelper.Spawn(barn, "res://assets/models/realistic/wooden_barrels_01/wooden_barrels_01.gltf", new Vector3(2.4f, 0.0f, 1.15f), Vector3.One * 0.95f);
         GlbHelper.Spawn(barn, "res://assets/models/realistic/wooden_crate_01/wooden_crate_01.gltf", new Vector3(2.4f, 0.0f, -1.05f), Vector3.One * 0.85f);
+        GlbHelper.Spawn(barn, "res://assets/models/realistic/shrub_02/shrub_02.gltf", new Vector3(-2.3f, 0.0f, 1.45f), Vector3.One * 0.65f, rotYDeg: 35f);
+        GlbHelper.Spawn(barn, "res://assets/models/realistic/fern_02/fern_02.gltf", new Vector3(-1.2f, 0.0f, 1.85f), Vector3.One * 0.78f, rotYDeg: 110f);
     }
 
     private static void BuildMarketStall(Node3D parent, Vector3 origin, DioramaResult result)
@@ -1696,8 +1766,7 @@ public static class DioramaBuilder
         var shrubSpots = new[] { new Vector3(-11.4f, 1.2f, -4.2f), new Vector3(-3.8f, 1.2f, -3.5f), new Vector3(4.8f, 0, 5.2f), new Vector3(9.6f, 0, 1.4f), new Vector3(-6.2f, 0, 12.6f), new Vector3(2.2f, 0, 12.8f), new Vector3(-2.6f, 1.2f, -6.2f), new Vector3(13.6f, 0.76f, 14.2f) };
         for (var i = 0; i < shrubSpots.Length; i++)
         {
-            var path = i % 2 == 0 ? "res://assets/models/realistic/shrub_01/shrub_01.gltf" : "res://assets/models/realistic/shrub_02/shrub_02.gltf";
-            GlbHelper.Spawn(parent, path, ExpandPos(shrubSpots[i]), Vector3.One * (0.85f * ModelScale), rotYDeg: i * 55f);
+            GlbHelper.Spawn(parent, "res://assets/models/realistic/shrub_02/shrub_02.gltf", ExpandPos(shrubSpots[i]), Vector3.One * (0.85f * ModelScale), rotYDeg: i * 55f);
             GlbHelper.Spawn(parent, "res://assets/models/realistic/fern_02/fern_02.gltf", ExpandPos(shrubSpots[i] + new Vector3(0.65f, 0, 0.4f)), Vector3.One * (0.9f * ModelScale), rotYDeg: i * 40f);
         }
 
@@ -2043,7 +2112,7 @@ public static class DioramaBuilder
         BuildOrganicTree(parent, "GiantCinarTree", ExpandPos(-18.5f, 0, 7.2f), "oak", 1.48f, 25f);
     }
 
-    private static Node3D BuildOrganicTree(Node3D parent, string name, Vector3 pos, string species, float scaleFactor, float rotYDeg)
+    private static Node3D BuildOrganicTree(Node3D parent, string name, Vector3 pos, string species, float scaleFactor, float rotYDeg, Color? foliageTint = null)
     {
         var tree = new Node3D
         {
@@ -2054,88 +2123,25 @@ public static class DioramaBuilder
         };
         parent.AddChild(tree);
 
-        if (species == "pine")
+        var (glbPath, baseScale, tint) = species switch
         {
-            // Straight tapered pine trunk + 4 tiered lush evergreen bough cones
-            tree.AddChild(new MeshInstance3D { Name = "Trunk", Position = new Vector3(0, 0.95f, 0), Mesh = new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.18f, Height = 1.9f, RadialSegments = 10 }, MaterialOverride = _barkPbr });
-            var pineDark = new StandardMaterial3D { AlbedoColor = new Color("#215126"), Roughness = 0.90f };
-            var pineMid = new StandardMaterial3D { AlbedoColor = new Color("#2C6631"), Roughness = 0.88f };
-            for (var tier = 0; tier < 4; tier++)
-            {
-                var r = 1.05f - tier * 0.22f;
-                var h = 0.95f - tier * 0.12f;
-                var y = 1.15f + tier * 0.56f;
-                tree.AddChild(new MeshInstance3D
-                {
-                    Name = $"PineTier_{tier}",
-                    Position = new Vector3(0, y, 0),
-                    Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = r, Height = h, RadialSegments = 12 },
-                    MaterialOverride = tier % 2 == 0 ? pineDark : pineMid
-                });
-            }
+            "pine"  => ("res://assets/models/nature/tree_pineTallA_detailed.glb", new Vector3(2.25f, 2.48f, 2.25f), foliageTint ?? new Color("#2D6B36")),
+            "olive" => ("res://assets/models/nature/tree_oak.glb", new Vector3(2.22f, 2.08f, 2.22f), foliageTint ?? new Color("#5B7844")),
+            "birch" => ("res://assets/models/nature/tree_detailed.glb", new Vector3(2.05f, 2.35f, 2.05f), foliageTint ?? new Color("#5BA13E")),
+            "apple" => ("res://assets/models/nature/tree_oak.glb", new Vector3(2.15f, 2.08f, 2.15f), foliageTint ?? new Color("#428E36")),
+            _       => ("res://assets/models/nature/tree_detailed.glb", new Vector3(2.35f, 2.32f, 2.35f), foliageTint ?? new Color("#347A31"))
+        };
+
+        var model = GlbHelper.Spawn(tree, glbPath, Vector3.Zero, baseScale, name: "TreeMesh");
+        if (model is not null)
+        {
+            GlbHelper.TintFoliage(model, tint, swayStrength: species == "pine" ? 0.025f : 0.042f);
             return tree;
         }
 
-        // Broadleaf tree (oak, olive, birch, apple): tapered trunk + forked limbs + multi-cluster organic canopy
-        var trunkH = species == "olive" ? 1.05f : 1.35f;
-        tree.AddChild(new MeshInstance3D
-        {
-            Name = "Trunk",
-            Position = new Vector3(0, trunkH * 0.5f, 0),
-            Mesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.22f, Height = trunkH, RadialSegments = 10 },
-            MaterialOverride = _barkPbr
-        });
-
-        // Angled main branches
-        (Vector3 Pos, Vector3 Rot, float Len)[] branches =
-        {
-            (new Vector3(0.24f, trunkH * 0.92f, 0.08f), new Vector3(0, 0, -32f), 0.72f),
-            (new Vector3(-0.22f, trunkH * 0.90f, -0.10f), new Vector3(-12f, 0, 34f), 0.68f),
-            (new Vector3(0.04f, trunkH * 0.88f, 0.24f), new Vector3(30f, 0, 8f), 0.64f)
-        };
-        for (var b = 0; b < branches.Length; b++)
-        {
-            tree.AddChild(new MeshInstance3D
-            {
-                Name = $"Branch_{b}",
-                Position = branches[b].Pos,
-                RotationDegrees = branches[b].Rot,
-                Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.09f, Height = branches[b].Len, RadialSegments = 8 },
-                MaterialOverride = _barkPbr
-            });
-        }
-
-        var (cMain, cLight, cShadow) = species switch
-        {
-            "olive" => (new Color("#4E6B38"), new Color("#618048"), new Color("#3C552A")),
-            "birch" => (new Color("#4A8234"), new Color("#5E9944"), new Color("#386826")),
-            "apple" => (new Color("#36722E"), new Color("#48893D"), new Color("#285A22")),
-            _ => (new Color("#2E6C2A"), new Color("#3E8237"), new Color("#22521F"))
-        };
-        var matMain = new StandardMaterial3D { AlbedoColor = cMain, Roughness = 0.86f };
-        var matLight = new StandardMaterial3D { AlbedoColor = cLight, Roughness = 0.84f };
-        var matShadow = new StandardMaterial3D { AlbedoColor = cShadow, Roughness = 0.88f };
-
-        (Vector3 Offset, Vector3 Scale, StandardMaterial3D Mat)[] clusters =
-        {
-            (new Vector3(0.0f, trunkH + 0.62f, 0.0f), new Vector3(1.18f, 0.86f, 1.15f), matMain),
-            (new Vector3(0.55f, trunkH + 0.36f, 0.18f), new Vector3(0.84f, 0.68f, 0.82f), matLight),
-            (new Vector3(-0.52f, trunkH + 0.38f, -0.22f), new Vector3(0.86f, 0.70f, 0.84f), matShadow),
-            (new Vector3(0.12f, trunkH + 0.42f, 0.52f), new Vector3(0.78f, 0.64f, 0.78f), matLight),
-            (new Vector3(-0.14f, trunkH + 0.40f, -0.50f), new Vector3(0.80f, 0.65f, 0.76f), matShadow),
-            (new Vector3(0.05f, trunkH + 1.02f, -0.05f), new Vector3(0.76f, 0.62f, 0.74f), matLight)
-        };
-        for (var c = 0; c < clusters.Length; c++)
-        {
-            tree.AddChild(new MeshInstance3D
-            {
-                Name = $"Canopy_{c}",
-                Position = clusters[c].Offset,
-                Scale = clusters[c].Scale,
-                Mesh = new SphereMesh { Radius = 0.68f, Height = 1.24f, RadialSegments = 14, Rings = 8 },
-                MaterialOverride = clusters[c].Mat
-            });
-        }
+        // Safe fallback if GLB ever missing
+        tree.AddChild(new MeshInstance3D { Name = "Trunk", Position = new Vector3(0, 0.85f, 0), Mesh = new CylinderMesh { TopRadius = 0.14f, BottomRadius = 0.22f, Height = 1.7f, RadialSegments = 10 }, MaterialOverride = _barkPbr });
+        tree.AddChild(new MeshInstance3D { Name = "Canopy_0", Position = new Vector3(0, 2.1f, 0), Mesh = new SphereMesh { Radius = 1.05f, Height = 1.8f, RadialSegments = 12, Rings = 8 }, MaterialOverride = PbrMaterialFactory.Create("meadow_grass", tint, 0.85f, 0.88f, 0.45f) });
         return tree;
     }
 

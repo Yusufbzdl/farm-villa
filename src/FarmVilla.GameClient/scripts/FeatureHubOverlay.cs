@@ -673,7 +673,8 @@ public partial class FeatureHubOverlay : CanvasLayer
         b.AddThemeStyleboxOverride("normal", MakeStyle(bg, TrimGold, 1, 7));
         b.AddThemeStyleboxOverride("hover", MakeStyle(bg.Lightened(0.08f), TrimGold, 1, 7));
         b.AddThemeStyleboxOverride("pressed", MakeStyle(bg.Darkened(0.10f), TrimGold, 1, 7));
-        b.AddThemeStyleboxOverride("disabled", MakeStyle(new Color("#9E968A"), new Color("#BDB5A8"), 1, 7));
+        b.AddThemeStyleboxOverride("disabled", MakeStyle(new Color("#3B6347"), new Color("#88B493"), 1, 7));
+        b.AddThemeColorOverride("font_disabled_color", new Color("#F5F0E4"));
         return b;
     }
 

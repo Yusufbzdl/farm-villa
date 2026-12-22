@@ -2160,15 +2160,34 @@ public partial class FarmValleyController : Node3D
     private void ApplySeasonAtmosphere()
     {
         if (_sunLight is null) return;
-        var baseColor = Seasons[_seasonIndex].Key switch
+        var seasonKey = Seasons[_seasonIndex].Key;
+        var (sunColor, sunEnergy, skyTop, skyHorizon, fogColor) = seasonKey switch
         {
-            "Summer" => new Color(1.02f, 0.98f, 0.89f),
-            "Autumn" => new Color(1.03f, 0.91f, 0.76f),
-            _ => new Color(0.99f, 0.99f, 0.92f)
+            "Summer" => (new Color(1.00f, 0.96f, 0.84f), 2.05f, new Color(0.22f, 0.56f, 0.92f), new Color(0.76f, 0.91f, 0.98f), new Color(0.86f, 0.93f, 0.98f)),
+            "Autumn" => (new Color(1.00f, 0.85f, 0.66f), 1.80f, new Color(0.32f, 0.52f, 0.78f), new Color(0.92f, 0.82f, 0.72f), new Color(0.92f, 0.84f, 0.74f)),
+            _        => (new Color(1.00f, 0.93f, 0.80f), 1.92f, new Color(0.26f, 0.58f, 0.90f), new Color(0.76f, 0.90f, 0.98f), new Color(0.84f, 0.92f, 0.98f))
         };
-        _sunLight.LightColor = _weatherIndex == 1
-            ? baseColor.Lerp(new Color(0.72f, 0.80f, 0.92f), 0.45f)
-            : baseColor;
+
+        var isRain = _weatherIndex == 1;
+        _sunLight.LightColor = isRain ? sunColor.Lerp(new Color(0.70f, 0.79f, 0.92f), 0.50f) : sunColor;
+        _sunLight.LightEnergy = isRain ? sunEnergy * 0.72f : sunEnergy;
+
+        var worldEnv = GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
+        if (worldEnv?.Environment is { } env)
+        {
+            env.FogLightColor = isRain ? new Color(0.68f, 0.75f, 0.84f) : fogColor;
+            env.AmbientLightEnergy = isRain ? 0.52f : 0.58f;
+            if (env.Sky?.SkyMaterial is ProceduralSkyMaterial psm)
+            {
+                var top = isRain ? new Color(0.36f, 0.45f, 0.58f) : skyTop;
+                var horizon = isRain ? new Color(0.64f, 0.71f, 0.79f) : skyHorizon;
+                psm.SkyTopColor = top;
+                psm.SkyHorizonColor = horizon;
+                // Isometric orthogonal camera views downward rays — keep lower hemisphere sky-matched so floating islands float in crisp sky!
+                psm.GroundHorizonColor = horizon;
+                psm.GroundBottomColor = top.Lerp(horizon, 0.35f);
+            }
+        }
     }
 
     private void OnSmartAnimalCare(string animalId)
