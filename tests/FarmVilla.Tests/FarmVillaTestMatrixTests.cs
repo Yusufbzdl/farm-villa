@@ -595,7 +595,7 @@ public class FarmVillaTestMatrixTests
     {
         var legacy = new FarmSaveData { SchemaVersion = 1, ReservoirStoredWater = 0, LastDeviceId = "" };
         var migrated = LocalSaveService.MigrateIfNeeded(legacy);
-        Assert.Equal(5, migrated.SchemaVersion);
+        Assert.Equal(6, migrated.SchemaVersion);
         Assert.Equal(200, migrated.ReservoirStoredWater);
         Assert.False(string.IsNullOrWhiteSpace(migrated.LastDeviceId));
 
@@ -827,7 +827,7 @@ public class FarmVillaTestMatrixTests
             Assert.Equal(999, loaded!.Gold);
 
             var v3 = LocalSaveService.MigrateIfNeeded(new FarmSaveData { SchemaVersion = 3, ReservoirStoredWater = 0 });
-            Assert.Equal(5, v3.SchemaVersion);
+            Assert.Equal(6, v3.SchemaVersion);
             Assert.Equal(200, v3.ReservoirStoredWater);
             Assert.NotNull(v3.ProductionJobs);
             Assert.NotNull(v3.ActiveOrders);
@@ -1102,5 +1102,114 @@ public class FarmVillaTestMatrixTests
         Assert.Equal(1, wh.GetQuantity("apple_jam"));
         Assert.Equal(1, wh.GetQuantity("apple_pie"));
         Assert.Equal(catalog.Recipes["bake_apple_pie"].XpReward, bakery.LastCompletedXp);
+    }
+
+    [Fact]
+    public void AnimalPen_SupportsExpandedMaxCountOfEight()
+    {
+        var def = new AnimalDefinition { Id = "chicken", DisplayName = "Tavuk", OutputItemId = "egg", FeedItemId = "wheat", FeedQuantity = 1, PurchaseGold = 10 };
+        var pen = new AnimalPen { Id = "pen_chicken", Definition = def };
+        Assert.Equal(8, pen.MaxAnimalCount);
+        var prog = new PlayerProgression(startingGold: 100);
+        for (var i = 0; i < 7; i++)
+            Assert.True(pen.TryBuyExtraAnimal(prog));
+        Assert.Equal(8, pen.AnimalCount);
+        Assert.False(pen.TryBuyExtraAnimal(prog));
+    }
+
+    [Fact]
+    public void FriendDirectory_ValidatesAddDuplicateSelfAndRemove()
+    {
+        var ownCode = FriendDirectoryService.GeneratePlayerFriendCode("TEST-DEVICE");
+        Assert.StartsWith("FV-", ownCode);
+        var list = FriendDirectoryService.CreateDefaultNeighbors();
+        var startCount = list.Count;
+
+        Assert.False(FriendDirectoryService.TryAddFriend(list, ownCode, ownCode, out _));
+        Assert.True(FriendDirectoryService.TryAddFriend(list, "7788", ownCode, out _));
+        Assert.Equal(startCount + 1, list.Count);
+        Assert.False(FriendDirectoryService.TryAddFriend(list, "FV-7788", ownCode, out _));
+        Assert.True(FriendDirectoryService.TryRemoveFriend(list, "FV-7788"));
+        Assert.Equal(startCount, list.Count);
+    }
+
+    [Fact]
+    public void SandboxPlayBilling_CreditsExpectedDiamondsAndReceipt()
+    {
+        var billing = new SandboxPlayBillingService();
+        Assert.True(billing.IsSandboxMode);
+        Assert.Equal(4, billing.AvailablePacks.Count);
+
+        var ok = billing.PurchasePack("diamonds_250");
+        Assert.True(ok.Success);
+        Assert.True(ok.IsSandbox);
+        Assert.Equal(250, ok.CreditedDiamonds);
+        Assert.StartsWith("SANDBOX-", ok.ReceiptId);
+
+        var bad = billing.PurchasePack("nonexistent_pack");
+        Assert.False(bad.Success);
+        Assert.Equal(0, bad.CreditedDiamonds);
+    }
+
+    [Fact]
+    public void Wardrobe_PremiumAnimals_AndFloatingIslands_CatalogsValid()
+    {
+        Assert.NotNull(FarmerWardrobeCatalog.Find("pink_dress"));
+        Assert.NotNull(FarmerWardrobeCatalog.Find("magenta_heels"));
+        Assert.NotNull(FarmerWardrobeCatalog.Find("bouquet"));
+        Assert.Equal(4, PremiumAnimalCatalog.All.Count);
+        Assert.All(PremiumAnimalCatalog.All, a => Assert.True(a.DiamondPrice > 0));
+        Assert.Equal(3, FloatingIslandCatalog.All.Count);
+        Assert.NotNull(FloatingIslandCatalog.Find("orange_island"));
+        Assert.NotNull(FloatingIslandCatalog.Find("cherry_island"));
+        Assert.NotNull(FloatingIslandCatalog.Find("mango_island"));
+    }
+
+    [Fact]
+    public void DailyAndWeeklyQuests_AwardDiamondsAndDetectResets()
+    {
+        var daily = QuestService.CreateDailyQuests();
+        var weekly = QuestService.CreateWeeklyQuests();
+        Assert.NotEmpty(daily);
+        Assert.NotEmpty(weekly);
+
+        var dFish = daily.First(q => q.Id == "d_fish_2");
+        QuestService.RecordProgress(daily, "d_fish_2", 2);
+        Assert.True(dFish.IsReadyToClaim);
+
+        var prog = new PlayerProgression(0, 0);
+        var levels = new List<LevelDefinition> { new() { Level = 1, RequiredTotalXp = 0 } };
+        var claimed = new HashSet<string>();
+        Assert.True(QuestService.TryClaimReward(dFish, prog, levels, id => claimed.Add(id)));
+        Assert.True(prog.Diamonds >= 1);
+        Assert.False(QuestService.TryClaimReward(dFish, prog, levels, id => claimed.Add(id)));
+
+        var now = DateTimeOffset.UtcNow;
+        Assert.True(QuestService.ShouldResetDaily(now.AddDays(-1), now));
+        Assert.False(QuestService.ShouldResetDaily(now, now));
+        Assert.True(QuestService.ShouldResetWeekly(now.AddDays(-8), now));
+        Assert.False(QuestService.ShouldResetWeekly(now.AddDays(-2), now));
+    }
+
+    [Fact]
+    public void FarmValue_IncludesPremiumAnimalsAndFloatingIslands()
+    {
+        var baseVal = LeaderboardService.CalculateFarmValue(100, 1, 1, 1, 0, false, 0, 0);
+        var boostedVal = LeaderboardService.CalculateFarmValue(100, 1, 1, 1, 0, false, 2, 1);
+        Assert.Equal(baseVal + 2 * 200 + 350, boostedVal);
+    }
+
+    [Fact]
+    public void SaveMigrationV5ToV6_PreservesAndInitializesNewFeatureFields()
+    {
+        var v5 = new FarmSaveData { SchemaVersion = 5, Gold = 321, PlayerName = "" };
+        var migrated = LocalSaveService.MigrateIfNeeded(v5);
+        Assert.Equal(6, migrated.SchemaVersion);
+        Assert.Equal(321, migrated.Gold);
+        Assert.Equal("Çiftçi", migrated.PlayerName);
+        Assert.Equal("pink_dress", migrated.EquippedOutfitId);
+        Assert.NotNull(migrated.MovedBuildingPositions);
+        Assert.NotNull(migrated.OwnedPremiumAnimalIds);
+        Assert.NotNull(migrated.UnlockedIslandIds);
     }
 }

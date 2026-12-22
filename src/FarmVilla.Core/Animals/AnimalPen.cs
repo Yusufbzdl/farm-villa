@@ -17,7 +17,7 @@ public sealed class AnimalPen
     public required AnimalDefinition Definition { get; init; }
 
     public int AnimalCount { get; private set; } = 1;
-    public int MaxAnimalCount => 4;
+    public int MaxAnimalCount => 8;
     public double Hunger { get; private set; } = 100;      // 0..100
     public double Cleanliness { get; private set; } = 100; // 0..100
     public double ProgressSeconds { get; private set; }

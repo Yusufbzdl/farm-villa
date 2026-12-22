@@ -7,6 +7,9 @@
   { "id": "eggplant", "displayName": "Patlıcan", "category": "crop", "baseSellGold": 24, "baseXp": 13 },
   { "id": "pumpkin", "displayName": "Balkabağı", "category": "crop", "baseSellGold": 45, "baseXp": 24 },
   { "id": "apple", "displayName": "Elma", "category": "crop", "baseSellGold": 22, "baseXp": 12 },
+  { "id": "orange", "displayName": "Altın Portakal", "category": "crop", "baseSellGold": 34, "baseXp": 18 },
+  { "id": "cherry", "displayName": "Pembe Kiraz", "category": "crop", "baseSellGold": 48, "baseXp": 24 },
+  { "id": "mango", "displayName": "Güneş Mangosu", "category": "crop", "baseSellGold": 66, "baseXp": 32 },
 
   { "id": "egg", "displayName": "Yumurta", "category": "animalProduct", "baseSellGold": 16, "baseXp": 8 },
   { "id": "milk", "displayName": "Süt", "category": "animalProduct", "baseSellGold": 26, "baseXp": 12 },
@@ -14,6 +17,9 @@
   { "id": "truffle_byproduct", "displayName": "Özel Çiftlik Yan Ürünü", "category": "animalProduct", "baseSellGold": 48, "baseXp": 22 },
   { "id": "honey", "displayName": "Bal", "category": "animalProduct", "baseSellGold": 42, "baseXp": 20 },
   { "id": "trout", "displayName": "Nehir Alabalığı", "category": "animalProduct", "baseSellGold": 28, "baseXp": 14 },
+  { "id": "goat_milk", "displayName": "Keçi Sütü", "category": "animalProduct", "baseSellGold": 45, "baseXp": 20 },
+  { "id": "duck_egg", "displayName": "Ördek Yumurtası", "category": "animalProduct", "baseSellGold": 32, "baseXp": 16 },
+  { "id": "peacock_feather", "displayName": "Renkli Tavus Tüyü", "category": "animalProduct", "baseSellGold": 95, "baseXp": 38 },
   { "id": "animal_waste", "displayName": "Organik Hayvan Atığı", "category": "compost", "baseSellGold": 4, "baseXp": 2 },
 
   { "id": "flour", "displayName": "Değirmen Unu", "category": "processedFood", "baseSellGold": 34, "baseXp": 14 },

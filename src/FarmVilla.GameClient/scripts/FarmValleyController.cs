@@ -153,6 +153,7 @@ public partial class FarmValleyController : Node3D
         WireFishingEvents();
 
         var cliArgs = OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
+        InitializeNewFeatures(cliArgs);
         _capturePreviewMode = cliArgs.Contains("--capture-preview");
         _previewFishing = _capturePreviewMode && cliArgs.Contains("--preview-fishing");
         var freshPreview = _capturePreviewMode && cliArgs.Contains("--preview-fresh");
@@ -176,6 +177,7 @@ public partial class FarmValleyController : Node3D
         else
             LoadAndReconcileSave();
         ApplySeasonAtmosphere();
+        ApplyStartupNewFeatureState();
         RefreshHud();
         if (_previewCam is { } pc)
             _cameraRig.SnapTo(new Vector3(pc.X, 0, pc.Z), pc.Size);
@@ -194,7 +196,8 @@ public partial class FarmValleyController : Node3D
     {
         var dt = (float)delta;
         _ambientTime += delta;
-        _cameraRig.InputBlocked = _hud.IsModalOpen || _fishingView.IsActive;
+        _cameraRig.InputBlocked = _hud.IsModalOpen || _fishingView.IsActive || _featureHub.IsOpen;
+        TickNewFeatures(delta);
         if (_diorama.WindmillBlades is not null)
             _diorama.WindmillBlades.RotateX(-dt * 0.72f);
         if (_diorama.WaterWheel is not null)
@@ -393,7 +396,8 @@ public partial class FarmValleyController : Node3D
         }
         if (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
         {
-            if (_cameraRig.IsGestureActive || _hud.IsModalOpen || _fishingView.IsActive) return;
+            if (_cameraRig.IsGestureActive || _hud.IsModalOpen || _fishingView.IsActive || _featureHub.IsOpen) return;
+            if (TryHandleMoveBuildingClick(mb.Position)) return;
             TryInteractAtScreenPos(mb.Position);
         }
     }
@@ -425,6 +429,8 @@ public partial class FarmValleyController : Node3D
             _backpack.TryAddAll("trout", 1);
             _progression.AddGold(goldReward);
             _progression.AddEarnedXp(xpReward, _catalog.Levels);
+            RecordDailyWeeklyProgress("d_fish_2", 1);
+            RecordDailyWeeklyProgress("w_fish_8", 1);
             var popupPos = spotId == "fishing_pond" ? _diorama.PondWaterSurfaceCenter : _diorama.PierWaterSurfaceCenter;
             _popups.Spawn(popupPos, $"+1 Alabalık (+{goldReward}A, +{xpReward} XP)", new Color("#7EE8FA"));
             _hud.ShowToast($"🎣 +1 Nehir Alabalığı (+{goldReward}A, +{xpReward} XP)");
@@ -1473,6 +1479,12 @@ public partial class FarmValleyController : Node3D
                 }));
                 break;
 
+            case "island_orange_island":
+            case "island_cherry_island":
+            case "island_mango_island":
+                OpenFeatureTab(FeatureTab.Islands);
+                return;
+
             case "orchard":
                 if (!_unlockedRegionIds.Contains("gunes_teraslari"))
                 {
@@ -1574,6 +1586,8 @@ public partial class FarmValleyController : Node3D
                 _progression.AddEarnedXp(cropDef.HarvestXp, _catalog.Levels);
                 _festival.AddPoints(5);
                 QuestService.RecordProgress(_quests, "q_harvest_3", 1);
+                RecordDailyWeeklyProgress("d_harvest_5", 1);
+                RecordDailyWeeklyProgress("w_harvest_25", 1);
                 SpawnFlyingHarvestOrb(plot.PlotRoot.GlobalPosition + new Vector3(0, 1.1f, 0), new Color("#FFD27D"));
                 _popups.Spawn(plot.PlotRoot.GlobalPosition, $"+{harvest.HarvestedQuantity} {cropDef.DisplayName}", new Color("#FFD27D"));
                 if (_progression.Level > prevLevel)
@@ -2065,6 +2079,7 @@ public partial class FarmValleyController : Node3D
             _festival.AddPoints(20);
             _leaguePoints += 15;
             QuestService.RecordProgress(_quests, "q_order_1", 1);
+            RecordDailyWeeklyProgress("w_order_5", 1);
             _hud.ShowToast($"Sipariş Tamam: +{order.RewardGold + bonusGold}A!");
             _orders[index] = OrderService.CreateDynamicOrder(_orderSequence++, _progression.Level);
         }
@@ -2181,6 +2196,7 @@ public partial class FarmValleyController : Node3D
             var gainXp = Math.Max(4, unitXp * collected);
             _progression.AddEarnedXp(gainXp, _catalog.Levels);
             QuestService.RecordProgress(_quests, "q_animals_3", 1);
+            RecordDailyWeeklyProgress("d_care_2", 1);
             _audio.PlayHarvestChime();
             var popPos = _diorama.AnimalHomePositions.GetValueOrDefault(animalId, DioramaBuilder.ExpandPos(-18.5f, 0f, 12.6f));
             _popups.Spawn(popPos, $"+{collected} {GetItemDisplayName(pen.Definition.OutputItemId)} (+{gainXp} XP)", new Color("#FFD27D"));
@@ -2728,6 +2744,7 @@ public partial class FarmValleyController : Node3D
             ClaimedQuestIds = _quests.Where(q => q.IsClaimed).Select(q => q.Id).ToList(),
             PlacedDecorations = _placedDecorations.ToList()
         };
+        PopulateSaveDataNewFeatures(data);
         LocalSaveService.Save(SaveFilePath, data);
     }
 
@@ -2779,6 +2796,7 @@ public partial class FarmValleyController : Node3D
             DioramaBuilder.SpawnDecoration(this, deco.Kind, new Vector3(deco.X, deco.Y, deco.Z));
         }
         _neighborLikes = Math.Max(_neighborLikes, saved.NeighborLikesGiven);
+        LoadSaveDataNewFeatures(saved);
 
         if (saved.Gold > _progression.Gold) _progression.AddGold(saved.Gold - _progression.Gold);
         else if (saved.Gold < _progression.Gold) _progression.TrySpendGold(_progression.Gold - saved.Gold);

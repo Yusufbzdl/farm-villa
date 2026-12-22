@@ -64,6 +64,10 @@ public static class DioramaBuilder
         public StandardMaterial3D? FarmhouseRoofMatB { get; set; }
         public Dictionary<string, Node3D> RegionBarriers { get; } = new();
         public Dictionary<string, Node3D> WorkshopUpgradeBadges { get; } = new();
+        public Dictionary<string, Node3D> MovableBuildings { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Node3D> FloatingIslandNodes { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Vector3> FloatingIslandBasePos { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Node3D> PremiumAnimalNodes { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<BuildingHotspot> Hotspots { get; } = new();
     }
 
@@ -163,8 +167,165 @@ public static class DioramaBuilder
         BuildRealisticFoliageAndProps(parent);
         BuildRegionBarriers(parent, result);
         BuildWorkshopUpgradeBadges(parent, result);
+        BuildFloatingSkyIslands(parent, result);
+        BuildPremiumAnimals(parent, result);
+        BindMovableBuildings(parent, result);
 
         return result;
+    }
+
+    private static void BindMovableBuildings(Node3D parent, DioramaResult result)
+    {
+        // Mountains, rivers, aqueduct, bridges, and fishing pond are STRICTLY excluded from movable structures.
+        (string Id, string NodeName)[] movableMap =
+        {
+            ("farmhouse", "MainFarmhouse"),
+            ("warehouse", "WarehouseBarn"),
+            ("bakery", "StoneBakery"),
+            ("well", "StoneWell"),
+            ("windmill", "Windmill"),
+            ("mill", "StreamMill"),
+            ("dairy", "DairyBuilding"),
+            ("loom", "LoomWorkshop"),
+            ("jam_kitchen", "JamKitchen"),
+            ("compost", "CompostStation"),
+            ("reservoir", "WaterReservoir"),
+            ("farm_bell", "FarmBell"),
+            ("chicken_coop", "ChickenHabitat"),
+            ("cow_barn", "CowHabitat"),
+            ("sheep_pen", "SheepHabitat"),
+            ("pig_pen", "PigHabitat"),
+            ("apiary", "BeeHabitat")
+        };
+        foreach (var (id, nodeName) in movableMap)
+        {
+            var node = parent.GetNodeOrNull<Node3D>(nodeName);
+            if (node is not null)
+                result.MovableBuildings[id] = node;
+        }
+    }
+
+    private static void BuildFloatingSkyIslands(Node3D parent, DioramaResult result)
+    {
+        (string Id, Vector3 Pos)[] layout =
+        {
+            ("orange_island", ExpandPos(-16.5f, 11.2f, 9.8f)),
+            ("cherry_island", ExpandPos(-18.2f, 13.0f, -8.8f)),
+            ("mango_island",  ExpandPos(18.5f, 12.2f, 2.2f))
+        };
+
+        var rockUnderMat = PbrMaterialFactory.Create("stone_wall", new Color("#7D766B"), 0.25f, 0.94f, 1.0f);
+        var cloudMat = new StandardMaterial3D { AlbedoColor = new Color(0.97f, 0.98f, 1.0f, 0.88f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.95f };
+
+        foreach (var item in layout)
+        {
+            var def = FarmVilla.Core.Social.FloatingIslandCatalog.Find(item.Id);
+            if (def is null) continue;
+
+            var island = new Node3D { Name = $"FloatingIsland_{def.Id}", Position = item.Pos, Scale = Vector3.One * ModelScale };
+            parent.AddChild(island);
+
+            // Rocky inverted-cone floating island underside
+            island.AddChild(new MeshInstance3D
+            {
+                Name = "IslandRockBottom",
+                Position = new Vector3(0, -1.65f, 0),
+                Mesh = new CylinderMesh { TopRadius = 3.2f, BottomRadius = 0.55f, Height = 3.2f, RadialSegments = 10 },
+                MaterialOverride = rockUnderMat
+            });
+            // Lush meadow top disc
+            var topMat = PbrMaterialFactory.Create("meadow_grass", new Color(def.CanopyHex).Lightened(0.18f), 0.12f, 0.9f, 0.5f);
+            island.AddChild(new MeshInstance3D
+            {
+                Name = "IslandTopGrass",
+                Position = new Vector3(0, 0.0f, 0),
+                Mesh = new CylinderMesh { TopRadius = 3.35f, BottomRadius = 3.25f, Height = 0.42f, RadialSegments = 14 },
+                MaterialOverride = topMat
+            });
+
+            // Fluffy drifting cloud collar underneath
+            for (var c = 0; c < 4; c++)
+            {
+                var ang = c * Mathf.Tau / 4f + 0.4f;
+                island.AddChild(new MeshInstance3D
+                {
+                    Position = new Vector3(Mathf.Cos(ang) * 2.1f, -2.5f + (c % 2) * 0.35f, Mathf.Sin(ang) * 2.1f),
+                    Scale = new Vector3(1.4f, 0.65f, 1.2f),
+                    Mesh = new SphereMesh { Radius = 1.15f, Height = 1.8f, RadialSegments = 10, Rings = 6 },
+                    MaterialOverride = cloudMat
+                });
+            }
+
+            // Exclusive island fruit tree (Orange / Cherry / Mango)
+            var tree = BuildOrganicTree(island, $"IslandTree_{def.Id}", new Vector3(-0.9f, 0.2f, -0.4f), "apple", 0.52f, 35f);
+            foreach (var m in tree.GetChildren())
+            {
+                if (m is MeshInstance3D mi && mi.Name.ToString().StartsWith("Canopy_"))
+                    mi.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(def.CanopyHex), Roughness = 0.85f };
+            }
+            var fruitColor = new Color(def.FruitHex);
+            foreach (var fp in new[] { new Vector3(-0.45f, 1.55f, 0.15f), new Vector3(-1.35f, 1.48f, -0.15f), new Vector3(-0.85f, 1.85f, -0.65f), new Vector3(-1.15f, 1.68f, 0.25f) })
+                AddSphere(island, $"IslandFruit_{fp.X:0.0}", fp, 0.14f, fruitColor);
+
+            // Exclusive island animal (Cloud Alpaca / Sky Goat / Golden Peacock)
+            var animalRoot = new Node3D { Name = $"IslandAnimal_{def.Id}", Position = new Vector3(1.1f, 0.22f, 0.4f) };
+            island.AddChild(animalRoot);
+            var aColor = new Color(def.AnimalHex);
+            AddSphere(animalRoot, "Body", new Vector3(0, 0.45f, 0), 0.34f, aColor);
+            AddSphere(animalRoot, "Head", new Vector3(0.28f, 0.78f, 0), 0.18f, aColor);
+            foreach (var lx in new[] { -0.16f, 0.16f })
+                foreach (var lz in new[] { -0.14f, 0.14f })
+                    AddCylinder(animalRoot, $"Leg_{lx}_{lz}", new Vector3(lx, 0.18f, lz), 0.05f, 0.32f, TimberDark);
+            if (def.Id == "mango_island")
+            {
+                // Vibrant peacock tail fan
+                AddBox(animalRoot, "PeacockTail", new Vector3(-0.36f, 0.72f, 0), new Vector3(0.08f, 0.72f, 0.85f), new Color("#1E9B8A"));
+                AddSphere(animalRoot, "TailEye1", new Vector3(-0.41f, 0.82f, 0.22f), 0.08f, new Color("#FFD54F"));
+                AddSphere(animalRoot, "TailEye2", new Vector3(-0.41f, 0.82f, -0.22f), 0.08f, new Color("#FFD54F"));
+            }
+
+            result.FloatingIslandNodes[def.Id] = island;
+            result.FloatingIslandBasePos[def.Id] = item.Pos;
+            RegisterActionSpot(parent, result, $"island_{def.Id}", def.DisplayName, item.Pos, 6.2f, 4.8f, $"☁ {def.DisplayName}", new Color(def.FruitHex));
+        }
+    }
+
+    private static void BuildPremiumAnimals(Node3D parent, DioramaResult result)
+    {
+        // Diamond-exclusive farm animals placed in cozy meadows (duck right beside the Fishing Pond!)
+        (string Id, Vector3 Pos, string Hex)[] list =
+        {
+            ("goat", ExpandPos(-13.8f, 0.0f, 11.4f), "#F2EFE9"),
+            ("duck", ExpandPos(-2.2f, 0.04f, 17.8f), "#F5B841"),
+            ("pony", ExpandPos(-17.8f, 0.0f, 16.0f), "#8E5A38"),
+            ("peacock", ExpandPos(-5.8f, 0.0f, 10.6f), "#1E9B8A")
+        };
+
+        foreach (var (id, pos, hex) in list)
+        {
+            var root = new Node3D { Name = $"PremiumAnimal_{id}", Position = pos, Scale = Vector3.One * ModelScale, Visible = false };
+            parent.AddChild(root);
+            var col = new Color(hex);
+            var bodyScale = id == "pony" ? 1.25f : (id == "duck" ? 0.65f : 0.92f);
+            AddSphere(root, "Body", new Vector3(0, 0.36f * bodyScale, 0), 0.30f * bodyScale, col);
+            AddSphere(root, "Head", new Vector3(0.28f * bodyScale, 0.60f * bodyScale, 0), 0.16f * bodyScale, col);
+            if (id == "peacock")
+            {
+                AddBox(root, "FanTail", new Vector3(-0.34f, 0.62f, 0), new Vector3(0.08f, 0.65f, 0.78f), new Color("#1BA098"));
+                AddSphere(root, "Eye", new Vector3(-0.39f, 0.72f, 0), 0.09f, new Color("#FFD54F"));
+            }
+            if (id == "duck")
+            {
+                AddBox(root, "Beak", new Vector3(0.32f, 0.38f, 0), new Vector3(0.14f, 0.05f, 0.09f), new Color("#E87A18"));
+            }
+            else
+            {
+                foreach (var lx in new[] { -0.14f, 0.14f })
+                    foreach (var lz in new[] { -0.12f, 0.12f })
+                        AddCylinder(root, $"Leg_{lx}_{lz}", new Vector3(lx * bodyScale, 0.14f * bodyScale, lz * bodyScale), 0.045f, 0.28f * bodyScale, TimberDark);
+            }
+            result.PremiumAnimalNodes[id] = root;
+        }
     }
 
     private static void RegisterActionSpot(

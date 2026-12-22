@@ -21,6 +21,14 @@ public partial class FarmerCharacter : Node3D
     private NavigationAgent3D _navAgent = null!;
     private Node3D? _toolProp;
     private Node3D? _wateringCanProp;
+    private Node3D? _heldAccessoryRoot;
+    private Node3D? _flowerCrownNode;
+    private StandardMaterial3D _outfitFabricMat = null!;
+    private StandardMaterial3D _outfitAccentMat = null!;
+    private StandardMaterial3D _hatStrawMat = null!;
+    private StandardMaterial3D _hatRibbonMat = null!;
+    private StandardMaterial3D _shoeMat = null!;
+    private readonly System.Collections.Generic.List<MeshInstance3D> _stilettoMeshes = new();
     private FarmerWorkTool _activeWorkTool = FarmerWorkTool.Hoe;
     private Vector3 _targetPos;
     private Vector3 _faceTargetPos;
@@ -87,58 +95,62 @@ public partial class FarmerCharacter : Node3D
         var glb = GlbHelper.Spawn(_visualRoot, "res://assets/models/characters/character-female-a.glb", new Vector3(0, 0.09f, 0), Vector3.One * 1.45f, 0f, "CharacterModel");
         if (glb is not null)
             GlbHelper.TryPlayAnimation(glb, "idle");
-        var pinkFabricMat = new StandardMaterial3D { AlbedoColor = new Color("#F06292"), Roughness = 0.72f };
-        var pinkAccentMat = new StandardMaterial3D { AlbedoColor = new Color("#D81B60"), Roughness = 0.35f, Metallic = 0.15f };
+        _outfitFabricMat = new StandardMaterial3D { AlbedoColor = new Color("#F06292"), Roughness = 0.72f };
+        _outfitAccentMat = new StandardMaterial3D { AlbedoColor = new Color("#D81B60"), Roughness = 0.35f, Metallic = 0.15f };
+        _shoeMat = new StandardMaterial3D { AlbedoColor = new Color("#D81B60"), Roughness = 0.30f, Metallic = 0.18f };
 
-        // Flared pink farm dress & bodice over character base
+        // Flared farm dress & bodice over character base
         _visualRoot.AddChild(new MeshInstance3D
         {
             Name = "PinkBodice",
             Position = new Vector3(0, 0.74f, 0),
             Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.20f, Height = 0.34f, RadialSegments = 16 },
-            MaterialOverride = pinkFabricMat
+            MaterialOverride = _outfitFabricMat
         });
         _visualRoot.AddChild(new MeshInstance3D
         {
             Name = "PinkSkirt",
             Position = new Vector3(0, 0.48f, 0),
             Mesh = new CylinderMesh { TopRadius = 0.19f, BottomRadius = 0.31f, Height = 0.28f, RadialSegments = 18 },
-            MaterialOverride = pinkFabricMat
+            MaterialOverride = _outfitFabricMat
         });
         _visualRoot.AddChild(new MeshInstance3D
         {
             Name = "PinkBelt",
             Position = new Vector3(0, 0.60f, 0),
             Mesh = new CylinderMesh { TopRadius = 0.205f, BottomRadius = 0.205f, Height = 0.05f, RadialSegments = 16 },
-            MaterialOverride = pinkAccentMat
+            MaterialOverride = _outfitAccentMat
         });
 
-        // Glossy magenta high-heel shoes (stiletto heel + angled sole + toe box)
+        // Shoes (high heels by default; stilettos hide smoothly when wearing boots)
+        _stilettoMeshes.Clear();
         foreach (var sideX in new[] { -0.105f, 0.105f })
         {
             var shoe = new Node3D { Name = sideX < 0 ? "HighHeelL" : "HighHeelR", Position = new Vector3(sideX, 0f, 0.01f) };
             _visualRoot.AddChild(shoe);
-            shoe.AddChild(new MeshInstance3D
+            var heel = new MeshInstance3D
             {
                 Name = "StilettoHeel",
                 Position = new Vector3(0, 0.055f, -0.055f),
                 Mesh = new CylinderMesh { TopRadius = 0.024f, BottomRadius = 0.014f, Height = 0.11f, RadialSegments = 10 },
-                MaterialOverride = pinkAccentMat
-            });
+                MaterialOverride = _shoeMat
+            };
+            _stilettoMeshes.Add(heel);
+            shoe.AddChild(heel);
             shoe.AddChild(new MeshInstance3D
             {
                 Name = "ShoeUpper",
                 Position = new Vector3(0, 0.055f, 0.03f),
                 RotationDegrees = new Vector3(22f, 0, 0),
                 Mesh = new BoxMesh { Size = new Vector3(0.10f, 0.055f, 0.20f) },
-                MaterialOverride = pinkAccentMat
+                MaterialOverride = _shoeMat
             });
             shoe.AddChild(new MeshInstance3D
             {
                 Name = "ToeTip",
                 Position = new Vector3(0, 0.025f, 0.12f),
                 Mesh = new SphereMesh { Radius = 0.045f, Height = 0.06f, RadialSegments = 10, Rings = 6 },
-                MaterialOverride = pinkAccentMat
+                MaterialOverride = _shoeMat
             });
         }
 
@@ -153,31 +165,47 @@ public partial class FarmerCharacter : Node3D
             _visualRoot.AddChild(head);
         }
 
-        // Woven Straw Farmer Hat seated snugly on head with matching pink ribbon
+        // Woven Straw Farmer Hat seated snugly on head with customizable ribbon & flower crown
         var hatRoot = new Node3D { Name = "StrawHat", Position = new Vector3(0, 1.13f, 0) };
-        var strawMat = new StandardMaterial3D { AlbedoColor = new Color("#E4BF64"), Roughness = 0.85f };
-        var ribbonMat = new StandardMaterial3D { AlbedoColor = new Color("#EC407A"), Roughness = 0.72f };
+        _hatStrawMat = new StandardMaterial3D { AlbedoColor = new Color("#E4BF64"), Roughness = 0.85f };
+        _hatRibbonMat = new StandardMaterial3D { AlbedoColor = new Color("#EC407A"), Roughness = 0.72f };
         var brim = new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.44f, BottomRadius = 0.48f, Height = 0.05f },
-            MaterialOverride = strawMat
+            MaterialOverride = _hatStrawMat
         };
         var crown = new MeshInstance3D
         {
             Position = new Vector3(0, 0.12f, 0),
             Mesh = new CylinderMesh { TopRadius = 0.21f, BottomRadius = 0.26f, Height = 0.22f },
-            MaterialOverride = strawMat
+            MaterialOverride = _hatStrawMat
         };
         var ribbon = new MeshInstance3D
         {
             Position = new Vector3(0, 0.05f, 0),
             Mesh = new CylinderMesh { TopRadius = 0.265f, BottomRadius = 0.27f, Height = 0.05f },
-            MaterialOverride = ribbonMat
+            MaterialOverride = _hatRibbonMat
         };
+        _flowerCrownNode = new Node3D { Name = "FlowerCrown", Position = new Vector3(0, 0.07f, 0), Visible = false };
+        for (var i = 0; i < 6; i++)
+        {
+            var ang = i * Mathf.Tau / 6f;
+            _flowerCrownNode.AddChild(new MeshInstance3D
+            {
+                Position = new Vector3(Mathf.Cos(ang) * 0.28f, 0.0f, Mathf.Sin(ang) * 0.28f),
+                Mesh = new SphereMesh { Radius = 0.055f, Height = 0.08f, RadialSegments = 8, Rings = 6 },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = i % 2 == 0 ? new Color("#F8BBD0") : new Color("#FFD54F"), Roughness = 0.65f }
+            });
+        }
         hatRoot.AddChild(brim);
         hatRoot.AddChild(crown);
         hatRoot.AddChild(ribbon);
+        hatRoot.AddChild(_flowerCrownNode);
         _visualRoot.AddChild(hatRoot);
+
+        // Customizable handheld accessory slot (right hand)
+        _heldAccessoryRoot = new Node3D { Name = "HeldAccessory", Position = new Vector3(-0.34f, 0.62f, 0.20f) };
+        _visualRoot.AddChild(_heldAccessoryRoot);
 
         // Woven Harvest Backpack (PDF p.3 "Kişisel Sırt Çantası")
         var packRoot = new Node3D { Name = "HarvestBackpack", Position = new Vector3(0, 0.78f, -0.26f) };
@@ -258,6 +286,83 @@ public partial class FarmerCharacter : Node3D
         _wateringCanProp.AddChild(spout);
         _wateringCanProp.AddChild(rose);
         _visualRoot.AddChild(_wateringCanProp);
+    }
+
+    public void ApplyWardrobe(string outfitId, string hatId, string shoesId, string accessoryId)
+    {
+        var outfit = FarmVilla.Core.Social.FarmerWardrobeCatalog.Find(outfitId);
+        if (outfit is not null)
+        {
+            _outfitFabricMat.AlbedoColor = new Color(outfit.PrimaryHex);
+            _outfitAccentMat.AlbedoColor = new Color(outfit.AccentHex);
+        }
+
+        var hat = FarmVilla.Core.Social.FarmerWardrobeCatalog.Find(hatId);
+        if (hat is not null)
+        {
+            _hatStrawMat.AlbedoColor = new Color(hat.PrimaryHex);
+            _hatRibbonMat.AlbedoColor = new Color(hat.AccentHex);
+            if (_flowerCrownNode is not null)
+                _flowerCrownNode.Visible = hat.Id == "flower_crown";
+        }
+
+        var shoes = FarmVilla.Core.Social.FarmerWardrobeCatalog.Find(shoesId);
+        if (shoes is not null)
+        {
+            _shoeMat.AlbedoColor = new Color(shoes.PrimaryHex);
+            var isBoots = shoes.Id == "brown_boots";
+            foreach (var heel in _stilettoMeshes)
+                heel.Visible = !isBoots;
+        }
+
+        if (_heldAccessoryRoot is not null)
+        {
+            foreach (var child in _heldAccessoryRoot.GetChildren())
+                child.QueueFree();
+
+            switch (accessoryId)
+            {
+                case "mini_hoe":
+                    _heldAccessoryRoot.AddChild(new MeshInstance3D
+                    {
+                        RotationDegrees = new Vector3(24, 0, 0),
+                        Mesh = new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.022f, Height = 0.62f },
+                        MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#8E5D38") }
+                    });
+                    _heldAccessoryRoot.AddChild(new MeshInstance3D
+                    {
+                        Position = new Vector3(0, 0.28f, 0.14f),
+                        Mesh = new BoxMesh { Size = new Vector3(0.20f, 0.05f, 0.14f) },
+                        MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#9CA3AF"), Metallic = 0.65f, Roughness = 0.35f }
+                    });
+                    break;
+                case "basket":
+                    _heldAccessoryRoot.AddChild(new MeshInstance3D
+                    {
+                        Position = new Vector3(0, -0.05f, 0.08f),
+                        Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.12f, Height = 0.22f },
+                        MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#C7964E"), Roughness = 0.85f }
+                    });
+                    break;
+                case "bouquet":
+                    _heldAccessoryRoot.AddChild(new MeshInstance3D
+                    {
+                        RotationDegrees = new Vector3(18, 0, 0),
+                        Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.025f, Height = 0.28f },
+                        MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#4CAF50") }
+                    });
+                    foreach (var bo in new[] { new Vector3(0, 0.16f, 0.05f), new Vector3(0.06f, 0.14f, 0.04f), new Vector3(-0.06f, 0.14f, 0.04f) })
+                    {
+                        _heldAccessoryRoot.AddChild(new MeshInstance3D
+                        {
+                            Position = bo,
+                            Mesh = new SphereMesh { Radius = 0.055f },
+                            MaterialOverride = new StandardMaterial3D { AlbedoColor = bo.X == 0 ? new Color("#F48FB1") : new Color("#FFD54F") }
+                        });
+                    }
+                    break;
+            }
+        }
     }
 
     public void WalkTo(Vector3 worldPos, bool performWorkAction = true, FarmerWorkTool workTool = FarmerWorkTool.Hoe, Action? onArrive = null)

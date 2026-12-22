@@ -54,9 +54,26 @@ public sealed class OrderSaveState
     public bool IsCompleted { get; set; }
 }
 
+public sealed class SavedVector3
+{
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+}
+
+public sealed class FriendSaveState
+{
+    public string FriendCode { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public int Level { get; set; } = 1;
+    public int EarnedXp { get; set; }
+    public int FarmValue { get; set; }
+    public int LikesCount { get; set; }
+}
+
 public sealed class FarmSaveData
 {
-    public int SchemaVersion { get; set; } = 5;
+    public int SchemaVersion { get; set; } = 6;
     public long SaveVersion { get; set; } = 1;
     public string LastDeviceId { get; set; } = Environment.MachineName;
     public DateTimeOffset LastVerifiedServerUtc { get; set; } = DateTimeOffset.UtcNow;
@@ -93,6 +110,21 @@ public sealed class FarmSaveData
     public Dictionary<string, int> QuestProgress { get; set; } = new();
     public List<string> ClaimedQuestIds { get; set; } = new();
     public List<DecorationSaveState> PlacedDecorations { get; set; } = new();
+    // Schema v6 fields (Profile, Wardrobe, Store/Billing, Friends, Building Move, Daily/Weekly Quests, Floating Islands)
+    public string PlayerName { get; set; } = "Çiftçi";
+    public string FriendCode { get; set; } = string.Empty;
+    public string EquippedOutfitId { get; set; } = "pink_dress";
+    public string EquippedHatId { get; set; } = "straw_pink";
+    public string EquippedShoesId { get; set; } = "magenta_heels";
+    public string EquippedAccessoryId { get; set; } = "none";
+    public List<string> OwnedCosmeticIds { get; set; } = new() { "pink_dress", "straw_pink", "magenta_heels", "none" };
+    public List<string> OwnedPremiumAnimalIds { get; set; } = new();
+    public List<string> UnlockedIslandIds { get; set; } = new();
+    public List<FriendSaveState> Friends { get; set; } = new();
+    public Dictionary<string, SavedVector3> MovedBuildingPositions { get; set; } = new();
+    public DateTimeOffset DailyQuestResetUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset WeeklyQuestResetUtc { get; set; } = DateTimeOffset.UtcNow;
+    public List<string> SandboxBillingReceipts { get; set; } = new();
 }
 
 public static class LocalSaveService
@@ -156,6 +188,21 @@ public static class LocalSaveService
             data.ActiveOrders ??= new();
             data.ProductionJobs ??= new();
             data.SchemaVersion = 5;
+        }
+        if (data.SchemaVersion < 6)
+        {
+            data.PlayerName = string.IsNullOrWhiteSpace(data.PlayerName) ? "Çiftçi" : data.PlayerName;
+            data.EquippedOutfitId = string.IsNullOrWhiteSpace(data.EquippedOutfitId) ? "pink_dress" : data.EquippedOutfitId;
+            data.EquippedHatId = string.IsNullOrWhiteSpace(data.EquippedHatId) ? "straw_pink" : data.EquippedHatId;
+            data.EquippedShoesId = string.IsNullOrWhiteSpace(data.EquippedShoesId) ? "magenta_heels" : data.EquippedShoesId;
+            data.EquippedAccessoryId = string.IsNullOrWhiteSpace(data.EquippedAccessoryId) ? "none" : data.EquippedAccessoryId;
+            data.OwnedCosmeticIds ??= new() { "pink_dress", "straw_pink", "magenta_heels", "none" };
+            data.OwnedPremiumAnimalIds ??= new();
+            data.UnlockedIslandIds ??= new();
+            data.Friends ??= new();
+            data.MovedBuildingPositions ??= new();
+            data.SandboxBillingReceipts ??= new();
+            data.SchemaVersion = 6;
         }
         foreach (var a in data.Animals)
         {

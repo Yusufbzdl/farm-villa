@@ -59,6 +59,9 @@ public partial class ResponsiveHudController : CanvasLayer
     public event Action? ActionCardDismissed;
     public event Action? FishingActionRequested;
     public event Action? FishingExitRequested;
+    public event Action? ProfileRequested;
+    public event Action? StoreRequested;
+    public Func<Vector2, bool>? ExtraUiHitTest { get; set; }
 
     private Label _levelBadgeLabel = null!;
     private Label _goalLabel = null!;
@@ -136,6 +139,7 @@ public partial class ResponsiveHudController : CanvasLayer
         if (_topLeftPanel.Visible && _topLeftPanel.GetGlobalRect().HasPoint(screenPos)) return true;
         if (_topRightPanel.Visible && _topRightPanel.GetGlobalRect().HasPoint(screenPos)) return true;
         if (_seedRibbonPanel.Visible && _seedRibbonPanel.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (ExtraUiHitTest?.Invoke(screenPos) == true) return true;
         return false;
     }
 
@@ -439,8 +443,14 @@ public partial class ResponsiveHudController : CanvasLayer
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
-        // 1. Pinned Top-Left Compact Pill (Level + XP + Goal)
+        // 1. Pinned Top-Left Compact Pill (Level + XP + Goal — TAP to open Player Profile!)
         _topLeftPanel = CreatePillPanel(GlassHudBg, GoldTrim, 12, 9);
+        _topLeftPanel.MouseFilter = Control.MouseFilterEnum.Stop;
+        _topLeftPanel.GuiInput += ev =>
+        {
+            if (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+                ProfileRequested?.Invoke();
+        };
         root.AddChild(_topLeftPanel);
         var tlVbox = new VBoxContainer();
         tlVbox.AddThemeConstantOverride("separation", 2);
@@ -569,6 +579,7 @@ public partial class ResponsiveHudController : CanvasLayer
         _dailyGiftBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _dailyGiftBtn.Pressed += () => DailyGiftRequested?.Invoke();
         qHbox.AddChild(_dailyGiftBtn);
+        AddExpandedAction(qHbox, "🛍 Mağaza", new Color("#B83B68"), 28, () => StoreRequested?.Invoke());
 
         // 5. Pinned Compact Bottom Dock (Tools + 3 Global Menus)
         _dockPanel = CreatePillPanel(DockGlassBg, GoldTrim, 14, 8);
@@ -994,8 +1005,8 @@ public partial class ResponsiveHudController : CanvasLayer
         else
         {
             _quickStripPanel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-            _quickStripPanel.OffsetLeft = -155;
-            _quickStripPanel.OffsetRight = 155;
+            _quickStripPanel.OffsetLeft = -196;
+            _quickStripPanel.OffsetRight = 196;
             _quickStripPanel.OffsetTop = 8 + _safeTopOffset;
             _quickStripPanel.OffsetBottom = 46 + _safeTopOffset;
 
