@@ -14,8 +14,8 @@ public partial class IsometricCameraRig : Node3D
     [Export] public float MaxOrthoSize { get; set; } = 96.0f;
     [Export] public float ZoomStep { get; set; } = 3.2f;
     [Export] public float DragSensitivity { get; set; } = 1.0f;
-    [Export] public Vector2 BoundsMin { get; set; } = new(-120, -110);
-    [Export] public Vector2 BoundsMax { get; set; } = new(120, 110);
+    [Export] public Vector2 BoundsMin { get; set; } = new(-250, -230);
+    [Export] public Vector2 BoundsMax { get; set; } = new(250, 230);
 
     public Camera3D? Camera { get; private set; }
     public bool IsGestureActive => _touchMoved || _touchPoints.Count >= 2;
@@ -53,7 +53,7 @@ public partial class IsometricCameraRig : Node3D
                 Projection = Camera3D.ProjectionType.Orthogonal,
                 Size = 36.0f,
                 Near = 0.1f,
-                Far = 360.0f
+                Far = 600.0f
             };
             AddChild(Camera);
             UpdateCameraTilt();
@@ -202,7 +202,7 @@ public partial class IsometricCameraRig : Node3D
     {
         _targetPos = new Vector3(
             Mathf.Clamp(target.X, BoundsMin.X, BoundsMax.X),
-            0,
+            Mathf.Clamp(target.Y, 0f, 20f),
             Mathf.Clamp(target.Z, BoundsMin.Y, BoundsMax.Y));
     }
 

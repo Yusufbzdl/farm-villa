@@ -35,6 +35,7 @@ public sealed record FeatureHubSnapshot(
     IReadOnlyCollection<string> OwnedCosmeticIds,
     IReadOnlyCollection<string> OwnedPremiumAnimalIds,
     IReadOnlyCollection<string> UnlockedIslandIds,
+    IReadOnlyCollection<string> RepairedIslandHouseIds,
     IReadOnlyList<DiamondPackDefinition> DiamondPacks,
     IReadOnlyList<FarmQuest> DailyQuests,
     IReadOnlyList<FarmQuest> WeeklyQuests,
@@ -66,9 +67,11 @@ public partial class FeatureHubOverlay : CanvasLayer
     public event Action<string>? VisitFriendRequested;
     public event Action<string>? LikeFriendRequested;
     public event Action<string>? RemoveFriendRequested;
-    public event Action<string>? IslandFocusRequested;
+    public event Action<string>? IslandPreviewRequested;
     public event Action<string>? IslandUnlockRequested;
+    public event Action<string>? IslandRepairHouseRequested;
     public event Action<string>? IslandHarvestRequested;
+    public event Action? ExitIslandPreviewRequested;
     public event Action<string>? StartMoveBuildingRequested;
     public event Action? CancelMoveBuildingRequested;
     public event Action? ExitVisitRequested;
@@ -85,6 +88,11 @@ public partial class FeatureHubOverlay : CanvasLayer
 
     private PanelContainer _moveBanner = null!;
     private Label _moveBannerLabel = null!;
+
+    private PanelContainer _islandPreviewBanner = null!;
+    private Label _islandPreviewTitle = null!;
+    private Label _islandPreviewDetail = null!;
+    private HBoxContainer _islandPreviewButtons = null!;
 
     private static readonly Color BgCream = new(0.99f, 0.97f, 0.92f, 0.99f);
     private static readonly Color TrimGold = new("#F2C249");
@@ -104,6 +112,7 @@ public partial class FeatureHubOverlay : CanvasLayer
     {
         if (_panel.Visible && _panel.GetGlobalRect().HasPoint(screenPos)) return true;
         if (_moveBanner.Visible && _moveBanner.GetGlobalRect().HasPoint(screenPos)) return true;
+        if (_islandPreviewBanner.Visible && _islandPreviewBanner.GetGlobalRect().HasPoint(screenPos)) return true;
         return false;
     }
 
@@ -135,6 +144,67 @@ public partial class FeatureHubOverlay : CanvasLayer
         _moveBanner.Visible = active;
         if (active)
             _moveBannerLabel.Text = $"📍 Taşınıyor: {buildingName} — Yeni yere dokun (Dağ/nehir/gölet hariç)";
+    }
+
+    public void ShowIslandPreviewBanner(FloatingIslandDefinition def, bool unlocked, bool houseRepaired, int gold, int diamonds)
+    {
+        _islandPreviewBanner.Visible = true;
+        var stateText = unlocked
+            ? (houseRepaired ? "Tam Boyut • Ev Onarıldı ✓ (2× Meyve)" : "Tam Boyut • Eski Taş Ev Onarılmayı Bekliyor")
+            : $"Önizleme Modu (Sv.{def.RequiredLevel}) • Satın alınca tam çiftlik boyutuna büyür!";
+        _islandPreviewTitle.Text = $"☁ {def.DisplayName} — {stateText}";
+        _islandPreviewDetail.Text = $"İçindekiler: {def.ContentsSummary}   •   Bakiye: {gold}A / {diamonds}E";
+
+        foreach (var child in _islandPreviewButtons.GetChildren())
+            child.QueueFree();
+
+        var iid = def.Id;
+        if (!unlocked)
+        {
+            var gBtn = MakeBtn($"🪙 {def.UnlockGold}A ile Aç", Forest, 30, 11);
+            gBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            gBtn.Pressed += () => IslandUnlockRequested?.Invoke($"{iid}|gold");
+            _islandPreviewButtons.AddChild(gBtn);
+
+            var dBtn = MakeBtn($"💎 {def.UnlockDiamonds}E ile Aç", Berry, 30, 11);
+            dBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            dBtn.Pressed += () => IslandUnlockRequested?.Invoke($"{iid}|diamond");
+            _islandPreviewButtons.AddChild(dBtn);
+        }
+        else
+        {
+            if (!houseRepaired)
+            {
+                var rBtn = MakeBtn($"🔧 Eski Taş Evi Onar ({def.RepairHouseGold}A)", new Color("#C87A24"), 30, 11);
+                rBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                rBtn.Pressed += () => IslandRepairHouseRequested?.Invoke(iid);
+                _islandPreviewButtons.AddChild(rBtn);
+            }
+            else
+            {
+                var doneBtn = MakeBtn("✓ Taş Ev Onarıldı (2× Meyve)", new Color("#4F7C54"), 30, 11);
+                doneBtn.Disabled = true;
+                doneBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                _islandPreviewButtons.AddChild(doneBtn);
+            }
+
+            var harvestLbl = houseRepaired ? $"🍎 {def.ExclusiveFruitName} Topla (×2)" : $"🍎 {def.ExclusiveFruitName} Topla";
+            var hBtn = MakeBtn(harvestLbl, Forest, 30, 11);
+            hBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            hBtn.Pressed += () => IslandHarvestRequested?.Invoke(iid);
+            _islandPreviewButtons.AddChild(hBtn);
+        }
+
+        var backBtn = MakeBtn("← Ana Çiftliğe Dön", Ocean, 30, 11);
+        backBtn.CustomMinimumSize = new Vector2(146, 30);
+        backBtn.Pressed += () => ExitIslandPreviewRequested?.Invoke();
+        _islandPreviewButtons.AddChild(backBtn);
+    }
+
+    public void HideIslandPreviewBanner()
+    {
+        if (_islandPreviewBanner is not null)
+            _islandPreviewBanner.Visible = false;
     }
 
     private void BuildUi()
@@ -224,6 +294,48 @@ public partial class FeatureHubOverlay : CanvasLayer
         cancelMoveBtn.CustomMinimumSize = new Vector2(72, 28);
         cancelMoveBtn.Pressed += () => CancelMoveBuildingRequested?.Invoke();
         mbRow.AddChild(cancelMoveBtn);
+
+        // Island Preview Banner (top-center when previewing/visiting a distant floating island)
+        _islandPreviewBanner = new PanelContainer
+        {
+            Name = "IslandPreviewBanner",
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            Visible = false
+        };
+        _islandPreviewBanner.AddThemeStyleboxOverride("panel", MakeStyle(new Color(0.11f, 0.22f, 0.28f, 0.94f), TrimGold, 2, 10));
+        _islandPreviewBanner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _islandPreviewBanner.OffsetLeft = -345;
+        _islandPreviewBanner.OffsetRight = 345;
+        _islandPreviewBanner.OffsetTop = 58;
+        _islandPreviewBanner.OffsetBottom = 148;
+        root.AddChild(_islandPreviewBanner);
+
+        var ipVb = new VBoxContainer();
+        ipVb.AddThemeConstantOverride("separation", 4);
+        _islandPreviewBanner.AddChild(ipVb);
+
+        _islandPreviewTitle = new Label
+        {
+            Text = "☁ Ada Önizleme",
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        _islandPreviewTitle.AddThemeColorOverride("font_color", TrimGold);
+        _islandPreviewTitle.AddThemeFontSizeOverride("font_size", 13);
+        ipVb.AddChild(_islandPreviewTitle);
+
+        _islandPreviewDetail = new Label
+        {
+            Text = "",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _islandPreviewDetail.AddThemeColorOverride("font_color", new Color("#F4F8FA"));
+        _islandPreviewDetail.AddThemeFontSizeOverride("font_size", 10);
+        ipVb.AddChild(_islandPreviewDetail);
+
+        _islandPreviewButtons = new HBoxContainer();
+        _islandPreviewButtons.AddThemeConstantOverride("separation", 6);
+        ipVb.AddChild(_islandPreviewButtons);
     }
 
     private void RenderActiveTab()
@@ -448,32 +560,52 @@ public partial class FeatureHubOverlay : CanvasLayer
 
     private void RenderIslands(FeatureHubSnapshot s)
     {
-        AddSectionHeader("☁ Havada Yüzen Adalar (Özel Meyve & Hayvanlar)");
+        AddSectionHeader("☁ Uzak Gökyüzü Adaları — Önce önizle, satın alınca tam çiftlik boyutuna büyür!");
         foreach (var isl in FloatingIslandCatalog.All)
         {
             var unlocked = s.UnlockedIslandIds.Contains(isl.Id);
+            var houseRepaired = s.RepairedIslandHouseIds.Contains(isl.Id);
             var card = new PanelContainer();
             card.AddThemeStyleboxOverride("panel", MakeStyle(unlocked ? new Color("#E6F4E8") : new Color("#F4ECE0"), unlocked ? Forest : TrimGold, 2, 8));
             var vb = new VBoxContainer();
             vb.AddThemeConstantOverride("separation", 4);
             card.AddChild(vb);
 
-            vb.AddChild(MakeText($"☁ {isl.DisplayName} (Sv.{isl.RequiredLevel}) • Meyve: {isl.ExclusiveFruitName} • Hayvan: {isl.ExclusiveAnimalName}"));
+            var statusTag = unlocked
+                ? (houseRepaired ? "Açık • Taş Ev Onarıldı ✓ (2×)" : "Açık • Eski Ev Onarım Bekliyor")
+                : $"Sv.{isl.RequiredLevel} • Önizle & Satın Alınca Büyür";
+            vb.AddChild(MakeText($"☁ {isl.DisplayName} ({statusTag})"));
+            vb.AddChild(MakeText($"İçerik: {isl.ContentsSummary}"));
 
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 6);
             var iid = isl.Id;
-            var focusBtn = MakeBtn("Odaklan ↗", Ocean, 28, 10);
-            focusBtn.Pressed += () =>
+            var previewBtn = MakeBtn("👁 Önizle", Ocean, 28, 10);
+            previewBtn.Pressed += () =>
             {
-                IslandFocusRequested?.Invoke(iid);
+                IslandPreviewRequested?.Invoke(iid);
                 Close();
             };
-            row.AddChild(focusBtn);
+            row.AddChild(previewBtn);
 
             if (unlocked)
             {
-                var hBtn = MakeBtn($"🍎 {isl.ExclusiveFruitName} Topla", Forest, 28, 10);
+                if (!houseRepaired)
+                {
+                    var rBtn = MakeBtn($"🔧 Evi Onar ({isl.RepairHouseGold}A)", new Color("#C87A24"), 28, 10);
+                    rBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                    rBtn.Pressed += () => IslandRepairHouseRequested?.Invoke(iid);
+                    row.AddChild(rBtn);
+                }
+                else
+                {
+                    var doneBtn = MakeBtn("✓ Ev Onarıldı (2×)", new Color("#4F7C54"), 28, 10);
+                    doneBtn.Disabled = true;
+                    row.AddChild(doneBtn);
+                }
+
+                var hLabel = houseRepaired ? $"🍎 {isl.ExclusiveFruitName} (×2)" : $"🍎 {isl.ExclusiveFruitName} Topla";
+                var hBtn = MakeBtn(hLabel, Forest, 28, 10);
                 hBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 hBtn.Pressed += () => IslandHarvestRequested?.Invoke(iid);
                 row.AddChild(hBtn);

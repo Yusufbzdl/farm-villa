@@ -32,7 +32,8 @@ public static class LeaderboardService
         int decorationCount,
         bool hasWaterPump,
         int premiumAnimalCount = 0,
-        int unlockedIslandCount = 0)
+        int unlockedIslandCount = 0,
+        int repairedIslandHouseCount = 0)
     {
         return Math.Max(0,
             earnedXp
@@ -42,7 +43,8 @@ public static class LeaderboardService
             + decorationCount * 35
             + (hasWaterPump ? 100 : 0)
             + premiumAnimalCount * 200
-            + unlockedIslandCount * 350);
+            + unlockedIslandCount * 350
+            + repairedIslandHouseCount * 220);
     }
 }
 
@@ -239,20 +241,22 @@ public sealed record FloatingIslandDefinition(
     int RequiredLevel,
     int UnlockGold,
     int UnlockDiamonds,
+    int RepairHouseGold,
     string ExclusiveFruitItemId,
     string ExclusiveFruitName,
     string ExclusiveAnimalName,
     string CanopyHex,
     string FruitHex,
-    string AnimalHex);
+    string AnimalHex,
+    string ContentsSummary);
 
 public static class FloatingIslandCatalog
 {
     public static readonly IReadOnlyList<FloatingIslandDefinition> All = new List<FloatingIslandDefinition>
     {
-        new("orange_island", "Bulut Portakal Adası", 5, 180, 15, "orange", "Altın Portakal", "Bulut Alpakası", "#4A9138", "#FF8C1A", "#F7F0E6"),
-        new("cherry_island", "Gök Kiraz Adası", 10, 360, 25, "cherry", "Pembe Kiraz", "Gök Keçisi", "#F2A8C2", "#D91E41", "#EDEAE2"),
-        new("mango_island", "Güneş Egzotik Adası", 16, 620, 40, "mango", "Güneş Mangosu", "Altın Tavus Kuşu", "#3E8E5A", "#FFC125", "#1BA098")
+        new("orange_island", "Bulut Portakal Adası", 5, 180, 15, 120, "orange", "Altın Portakal", "Bulut Alpakası", "#4A9138", "#FF8C1A", "#F7F0E6", "Eski Taş Ev (Onarılabilir) • 2 Portakal Ağacı • 4 Tarh • Bulut Alpakası"),
+        new("cherry_island", "Gök Kiraz Adası", 10, 360, 25, 200, "cherry", "Pembe Kiraz", "Gök Keçisi", "#F2A8C2", "#D91E41", "#EDEAE2", "Eski Taş Ev (Onarılabilir) • 2 Kiraz Ağacı • 4 Tarh • Gök Keçisi"),
+        new("mango_island", "Güneş Egzotik Adası", 16, 620, 40, 320, "mango", "Güneş Mangosu", "Altın Tavus Kuşu", "#3E8E5A", "#FFC125", "#1BA098", "Eski Taş Ev (Onarılabilir) • 2 Mango Ağacı • 4 Tarh • Altın Tavus Kuşu")
     };
 
     public static FloatingIslandDefinition? Find(string id) =>

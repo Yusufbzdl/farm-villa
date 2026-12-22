@@ -67,6 +67,8 @@ public static class DioramaBuilder
         public Dictionary<string, Node3D> MovableBuildings { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Node3D> FloatingIslandNodes { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Vector3> FloatingIslandBasePos { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Node3D> IslandRuinedHouses { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Node3D> IslandRepairedHouses { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Node3D> PremiumAnimalNodes { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<BuildingHotspot> Hotspots { get; } = new();
     }
@@ -207,87 +209,317 @@ public static class DioramaBuilder
 
     private static void BuildFloatingSkyIslands(Node3D parent, DioramaResult result)
     {
-        (string Id, Vector3 Pos)[] layout =
+        // Positioned in distant sky sectors FAR OUTSIDE the main farm valley (nothing hovers over the farm!).
+        // Each island starts compact in locked/preview state (0.62x) and expands to full farm scale (1.0x) on unlock.
+        (string Id, Vector3 Pos, Color AccentRoof, Color AccentRoofDark)[] layout =
         {
-            ("orange_island", ExpandPos(-16.5f, 11.2f, 9.8f)),
-            ("cherry_island", ExpandPos(-18.2f, 13.0f, -8.8f)),
-            ("mango_island",  ExpandPos(18.5f, 12.2f, 2.2f))
+            ("orange_island", ExpandPos(-72f, 3.0f, 18f),  new Color("#E06D2B"), new Color("#B34F1A")),
+            ("cherry_island", ExpandPos(-60f, 3.5f, -64f), new Color("#C44B6E"), new Color("#93324F")),
+            ("mango_island",  ExpandPos(80f, 3.2f, -14f),  new Color("#229BB5"), new Color("#18748A"))
         };
 
         var rockUnderMat = PbrMaterialFactory.Create("stone_wall", new Color("#7D766B"), 0.25f, 0.94f, 1.0f);
-        var cloudMat = new StandardMaterial3D { AlbedoColor = new Color(0.97f, 0.98f, 1.0f, 0.88f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.95f };
+        var rockDarkMat = PbrMaterialFactory.Create("stone_wall", new Color("#5E584F"), 0.2f, 0.96f, 0.9f);
+        var soilMat = new StandardMaterial3D { AlbedoColor = new Color("#5E432C"), Roughness = 0.95f };
+        var pathStoneMat = PbrMaterialFactory.Create("stone_wall", new Color("#B9AE9A"), 0.25f, 0.9f, 0.7f);
+        var mossMat = new StandardMaterial3D { AlbedoColor = new Color("#4F733A"), Roughness = 0.92f };
+        var cloudMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.97f, 0.98f, 1.0f, 0.90f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Roughness = 0.95f
+        };
+
+        const float topRadius = 9.0f;
 
         foreach (var item in layout)
         {
             var def = FarmVilla.Core.Social.FloatingIslandCatalog.Find(item.Id);
             if (def is null) continue;
 
-            var island = new Node3D { Name = $"FloatingIsland_{def.Id}", Position = item.Pos, Scale = Vector3.One * ModelScale };
+            // Default visual scale = compact preview (0.62f * ModelScale). Unlocked state scales to 1.0f * ModelScale.
+            var island = new Node3D
+            {
+                Name = $"FloatingIsland_{def.Id}",
+                Position = item.Pos,
+                Scale = Vector3.One * (ModelScale * 0.62f)
+            };
             parent.AddChild(island);
 
-            // Rocky inverted-cone floating island underside
+            // Sculpted rocky inverted-cone floating island underside
             island.AddChild(new MeshInstance3D
             {
                 Name = "IslandRockBottom",
-                Position = new Vector3(0, -1.65f, 0),
-                Mesh = new CylinderMesh { TopRadius = 3.2f, BottomRadius = 0.55f, Height = 3.2f, RadialSegments = 10 },
+                Position = new Vector3(0, -3.4f, 0),
+                Mesh = new CylinderMesh { TopRadius = topRadius * 0.96f, BottomRadius = 1.45f, Height = 6.6f, RadialSegments = 14 },
                 MaterialOverride = rockUnderMat
             });
-            // Lush meadow top disc
-            var topMat = PbrMaterialFactory.Create("meadow_grass", new Color(def.CanopyHex).Lightened(0.18f), 0.12f, 0.9f, 0.5f);
+            for (var r = 0; r < 5; r++)
+            {
+                var rAng = r * Mathf.Tau / 5f + 0.3f;
+                island.AddChild(new MeshInstance3D
+                {
+                    Position = new Vector3(Mathf.Cos(rAng) * (topRadius * 0.56f), -2.5f - (r % 2) * 0.85f, Mathf.Sin(rAng) * (topRadius * 0.56f)),
+                    RotationDegrees = new Vector3((r % 2) * 8f, r * 35f, (r % 3 - 1) * 6f),
+                    Mesh = new CylinderMesh { TopRadius = 2.6f, BottomRadius = 0.6f, Height = 4.2f, RadialSegments = 8 },
+                    MaterialOverride = r % 2 == 0 ? rockDarkMat : rockUnderMat
+                });
+            }
+
+            // Thick lush meadow top disc (keep sakura island grass fresh spring green rather than pink-brown!)
+            var meadowTint = def.Id == "cherry_island"
+                ? new Color("#6BAE52")
+                : new Color(def.CanopyHex).Lightened(0.20f);
+            var topMat = PbrMaterialFactory.Create("meadow_grass", meadowTint, 0.14f, 0.90f, 0.95f);
             island.AddChild(new MeshInstance3D
             {
                 Name = "IslandTopGrass",
                 Position = new Vector3(0, 0.0f, 0),
-                Mesh = new CylinderMesh { TopRadius = 3.35f, BottomRadius = 3.25f, Height = 0.42f, RadialSegments = 14 },
+                Mesh = new CylinderMesh { TopRadius = topRadius, BottomRadius = topRadius * 0.98f, Height = 0.62f, RadialSegments = 20 },
                 MaterialOverride = topMat
+            });
+            // Subtle grassy rim lip
+            island.AddChild(new MeshInstance3D
+            {
+                Name = "IslandGrassRim",
+                Position = new Vector3(0, -0.32f, 0),
+                Mesh = new CylinderMesh { TopRadius = topRadius + 0.18f, BottomRadius = topRadius * 0.95f, Height = 0.36f, RadialSegments = 20 },
+                MaterialOverride = mossMat
             });
 
             // Fluffy drifting cloud collar underneath
-            for (var c = 0; c < 4; c++)
+            for (var c = 0; c < 7; c++)
             {
-                var ang = c * Mathf.Tau / 4f + 0.4f;
+                var ang = c * Mathf.Tau / 7f + 0.25f;
                 island.AddChild(new MeshInstance3D
                 {
-                    Position = new Vector3(Mathf.Cos(ang) * 2.1f, -2.5f + (c % 2) * 0.35f, Mathf.Sin(ang) * 2.1f),
-                    Scale = new Vector3(1.4f, 0.65f, 1.2f),
-                    Mesh = new SphereMesh { Radius = 1.15f, Height = 1.8f, RadialSegments = 10, Rings = 6 },
+                    Position = new Vector3(Mathf.Cos(ang) * 6.4f, -4.6f + (c % 2) * 0.75f, Mathf.Sin(ang) * 6.4f),
+                    Scale = new Vector3(1.55f, 0.62f, 1.35f),
+                    Mesh = new SphereMesh { Radius = 1.85f, Height = 2.6f, RadialSegments = 10, Rings = 6 },
                     MaterialOverride = cloudMat
                 });
             }
 
-            // Exclusive island fruit tree (Orange / Cherry / Mango)
-            var tree = BuildOrganicTree(island, $"IslandTree_{def.Id}", new Vector3(-0.9f, 0.2f, -0.4f), "apple", 0.52f, 35f);
-            foreach (var m in tree.GetChildren())
+            // Stepping stone courtyard path connecting house -> garden plots -> fruit trees
+            (float X, float Z, float S)[] stones =
             {
-                if (m is MeshInstance3D mi && mi.Name.ToString().StartsWith("Canopy_"))
-                    mi.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(def.CanopyHex), Roughness = 0.85f };
+                (-1.0f, 0.1f, 0.72f), (0.0f, 0.6f, 0.62f), (1.0f, 1.0f, 0.66f),
+                (-1.8f, 1.2f, 0.64f), (-2.6f, 1.9f, 0.58f), (0.6f, -0.6f, 0.60f), (1.6f, -1.6f, 0.62f)
+            };
+            foreach (var st in stones)
+            {
+                island.AddChild(new MeshInstance3D
+                {
+                    Position = new Vector3(st.X, 0.33f, st.Z),
+                    Scale = new Vector3(st.S, 0.12f, st.S * 0.85f),
+                    Mesh = new CylinderMesh { TopRadius = 0.85f, BottomRadius = 0.95f, Height = 0.4f, RadialSegments = 7 },
+                    MaterialOverride = pathStoneMat
+                });
             }
-            var fruitColor = new Color(def.FruitHex);
-            foreach (var fp in new[] { new Vector3(-0.45f, 1.55f, 0.15f), new Vector3(-1.35f, 1.48f, -0.15f), new Vector3(-0.85f, 1.85f, -0.65f), new Vector3(-1.15f, 1.68f, 0.25f) })
-                AddSphere(island, $"IslandFruit_{fp.X:0.0}", fp, 0.14f, fruitColor);
 
-            // Exclusive island animal (Cloud Alpaca / Sky Goat / Golden Peacock)
-            var animalRoot = new Node3D { Name = $"IslandAnimal_{def.Id}", Position = new Vector3(1.1f, 0.22f, 0.4f) };
+            // Rustic wooden edge fence segments along front-left & back-right arcs
+            foreach (var fPos in new[] { new Vector3(-5.8f, 0.32f, -3.6f), new Vector3(-4.2f, 0.32f, -5.0f), new Vector3(5.6f, 0.32f, 2.2f), new Vector3(4.6f, 0.32f, 3.8f) })
+            {
+                AddMatBox(island, "FencePostL", fPos + new Vector3(-0.55f, 0.45f, 0), new Vector3(0.14f, 0.9f, 0.14f), _oakDarkPbr!);
+                AddMatBox(island, "FencePostR", fPos + new Vector3(0.55f, 0.45f, 0), new Vector3(0.14f, 0.9f, 0.14f), _oakDarkPbr!);
+                AddMatBox(island, "FenceRailHi", fPos + new Vector3(0, 0.66f, 0), new Vector3(1.35f, 0.1f, 0.1f), _oakPbr!);
+                AddMatBox(island, "FenceRailLo", fPos + new Vector3(0, 0.34f, 0), new Vector3(1.35f, 0.1f, 0.1f), _oakPbr!);
+            }
+
+            // 1. OLD RUINED STONE HOUSE (visible until repaired!)
+            var houseOrigin = new Vector3(-2.3f, 0.31f, -2.0f);
+            var ruinedHouse = BuildIslandRuinedStoneHouse(island, $"IslandRuinedHouse_{def.Id}", houseOrigin, rockUnderMat, rockDarkMat, mossMat);
+            // 2. RESTORED STONE VILLA (hidden until player repairs the ruined house!)
+            var repairedHouse = BuildIslandRepairedStoneHouse(island, $"IslandRepairedHouse_{def.Id}", houseOrigin, item.AccentRoof, item.AccentRoofDark);
+            repairedHouse.Visible = false;
+
+            result.IslandRuinedHouses[def.Id] = ruinedHouse;
+            result.IslandRepairedHouses[def.Id] = repairedHouse;
+
+            // 3. TWO Exclusive Island Fruit Trees (Orange / Cherry / Mango)
+            (Vector3 Pos, float Scale, float Yaw)[] trees =
+            {
+                (new Vector3(-4.4f, 0.31f, 2.0f), 0.72f, 28f),
+                (new Vector3(3.1f, 0.31f, -3.2f), 0.66f, 145f)
+            };
+            var fruitColor = new Color(def.FruitHex);
+            for (var ti = 0; ti < trees.Length; ti++)
+            {
+                var tree = BuildOrganicTree(island, $"IslandTree_{def.Id}_{ti}", trees[ti].Pos, "apple", trees[ti].Scale, trees[ti].Yaw);
+                foreach (var m in tree.GetChildren())
+                {
+                    if (m is MeshInstance3D mi && mi.Name.ToString().StartsWith("Canopy_"))
+                        mi.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(def.CanopyHex), Roughness = 0.85f };
+                }
+                foreach (var fp in new[]
+                {
+                    new Vector3(1.12f, 2.75f, 0.65f),
+                    new Vector3(-0.32f, 2.72f, 1.08f),
+                    new Vector3(0.45f, 2.85f, 1.12f),
+                    new Vector3(1.05f, 3.08f, -0.35f),
+                    new Vector3(-0.18f, 3.58f, 0.35f),
+                    new Vector3(0.55f, 3.45f, 0.42f)
+                })
+                {
+                    AddSphere(island, $"IslandFruit_{ti}_{fp.X:0.0}", trees[ti].Pos + fp * trees[ti].Scale, 0.22f, fruitColor);
+                }
+            }
+
+            // 4. FOUR Raised Soil Garden Plots (2x2 farm beds)
+            var plotBase = new Vector3(2.2f, 0.32f, 1.1f);
+            for (var r = 0; r < 2; r++)
+            {
+                for (var c = 0; c < 2; c++)
+                {
+                    var pPos = plotBase + new Vector3(c * 2.15f - 1.07f, 0f, r * 2.15f - 1.07f);
+                    AddMatBox(island, $"PlotFrameN_{r}_{c}", pPos + new Vector3(0, 0.11f, -0.82f), new Vector3(1.80f, 0.22f, 0.14f), _oakDarkPbr!);
+                    AddMatBox(island, $"PlotFrameS_{r}_{c}", pPos + new Vector3(0, 0.11f, 0.82f), new Vector3(1.80f, 0.22f, 0.14f), _oakDarkPbr!);
+                    AddMatBox(island, $"PlotFrameW_{r}_{c}", pPos + new Vector3(-0.84f, 0.11f, 0), new Vector3(0.14f, 0.22f, 1.54f), _oakDarkPbr!);
+                    AddMatBox(island, $"PlotFrameE_{r}_{c}", pPos + new Vector3(0.84f, 0.11f, 0), new Vector3(0.14f, 0.22f, 1.54f), _oakDarkPbr!);
+                    AddMatBox(island, $"PlotSoil_{r}_{c}", pPos + new Vector3(0, 0.08f, 0), new Vector3(1.56f, 0.16f, 1.54f), soilMat);
+                    // Lush sprout rows hinting future island harvests
+                    for (var sr = -1; sr <= 1; sr++)
+                    {
+                        for (var sc = -1; sc <= 1; sc++)
+                            AddSphere(island, $"Sprout_{r}_{c}_{sr}_{sc}", pPos + new Vector3(sc * 0.44f, 0.21f, sr * 0.44f), 0.10f, new Color(def.CanopyHex).Lightened(0.08f), 8, 6);
+                    }
+                }
+            }
+
+            // 5. Exclusive Island Animal (Cloud Alpaca / Sky Goat / Golden Peacock) — scaled nicely for visibility
+            var animalRoot = new Node3D { Name = $"IslandAnimal_{def.Id}", Position = new Vector3(-1.3f, 0.32f, 3.6f), Scale = Vector3.One * 1.45f };
             island.AddChild(animalRoot);
             var aColor = new Color(def.AnimalHex);
-            AddSphere(animalRoot, "Body", new Vector3(0, 0.45f, 0), 0.34f, aColor);
-            AddSphere(animalRoot, "Head", new Vector3(0.28f, 0.78f, 0), 0.18f, aColor);
-            foreach (var lx in new[] { -0.16f, 0.16f })
-                foreach (var lz in new[] { -0.14f, 0.14f })
-                    AddCylinder(animalRoot, $"Leg_{lx}_{lz}", new Vector3(lx, 0.18f, lz), 0.05f, 0.32f, TimberDark);
-            if (def.Id == "mango_island")
+            AddSphere(animalRoot, "Body", new Vector3(0, 0.46f, 0), 0.36f, aColor);
+            if (def.Id == "orange_island")
             {
-                // Vibrant peacock tail fan
-                AddBox(animalRoot, "PeacockTail", new Vector3(-0.36f, 0.72f, 0), new Vector3(0.08f, 0.72f, 0.85f), new Color("#1E9B8A"));
-                AddSphere(animalRoot, "TailEye1", new Vector3(-0.41f, 0.82f, 0.22f), 0.08f, new Color("#FFD54F"));
-                AddSphere(animalRoot, "TailEye2", new Vector3(-0.41f, 0.82f, -0.22f), 0.08f, new Color("#FFD54F"));
+                // Cloud Alpaca: tall woolly neck + ears
+                AddCylinder(animalRoot, "Neck", new Vector3(0.24f, 0.78f, 0), 0.13f, 0.46f, aColor);
+                AddSphere(animalRoot, "Head", new Vector3(0.32f, 1.02f, 0), 0.18f, aColor);
+                AddBox(animalRoot, "EarL", new Vector3(0.28f, 1.20f, 0.08f), new Vector3(0.06f, 0.16f, 0.06f), aColor);
+                AddBox(animalRoot, "EarR", new Vector3(0.28f, 1.20f, -0.08f), new Vector3(0.06f, 0.16f, 0.06f), aColor);
+            }
+            else if (def.Id == "cherry_island")
+            {
+                // Sky Goat: sleek head + curved little horns
+                AddSphere(animalRoot, "Head", new Vector3(0.32f, 0.78f, 0), 0.19f, aColor);
+                AddCylinder(animalRoot, "HornL", new Vector3(0.26f, 0.98f, 0.09f), 0.03f, 0.22f, new Color("#CBB58E"), rotZ: 24f);
+                AddCylinder(animalRoot, "HornR", new Vector3(0.26f, 0.98f, -0.09f), 0.03f, 0.22f, new Color("#CBB58E"), rotZ: 24f);
+                AddSphere(animalRoot, "Beard", new Vector3(0.45f, 0.63f, 0), 0.06f, WarmCream);
+            }
+            else
+            {
+                // Golden Peacock: bright teal body + grand fanned tail with golden eye-spots
+                AddCylinder(animalRoot, "Neck", new Vector3(0.24f, 0.72f, 0), 0.09f, 0.36f, aColor);
+                AddSphere(animalRoot, "Head", new Vector3(0.28f, 0.92f, 0), 0.14f, aColor);
+                AddBox(animalRoot, "Beak", new Vector3(0.42f, 0.90f, 0), new Vector3(0.14f, 0.06f, 0.06f), new Color("#F5B841"));
+                AddBox(animalRoot, "PeacockTail", new Vector3(-0.36f, 0.80f, 0), new Vector3(0.10f, 0.88f, 1.05f), new Color("#1E9B8A"));
+                foreach (var sideX in new[] { -0.42f, -0.30f })
+                {
+                    AddSphere(animalRoot, $"TailEye1_{sideX:0.0}", new Vector3(sideX, 0.96f, 0.28f), 0.10f, new Color("#FFD54F"));
+                    AddSphere(animalRoot, $"TailEye2_{sideX:0.0}", new Vector3(sideX, 0.96f, -0.28f), 0.10f, new Color("#FFD54F"));
+                    AddSphere(animalRoot, $"TailEye3_{sideX:0.0}", new Vector3(sideX, 1.08f, 0.0f), 0.10f, new Color("#FFD54F"));
+                }
+            }
+            foreach (var lx in new[] { -0.18f, 0.18f })
+                foreach (var lz in new[] { -0.14f, 0.14f })
+                    AddCylinder(animalRoot, $"Leg_{lx}_{lz}", new Vector3(lx, 0.18f, lz), 0.055f, 0.34f, TimberDark);
+
+            // Cozy decorative garden bench & flower tufts
+            AddMatBox(island, "IslandBenchSeat", new Vector3(-3.8f, 0.62f, 4.4f), new Vector3(1.25f, 0.12f, 0.48f), _oakPbr!, rotY: 32f);
+            AddMatBox(island, "IslandBenchBack", new Vector3(-4.0f, 0.92f, 4.1f), new Vector3(1.25f, 0.44f, 0.10f), _oakDarkPbr!, rotY: 32f);
+            foreach (var flPos in new[] { new Vector3(-0.6f, 0.40f, -4.6f), new Vector3(0.8f, 0.40f, -4.9f), new Vector3(4.8f, 0.40f, -0.6f), new Vector3(-5.8f, 0.40f, -0.2f) })
+            {
+                AddSphere(island, "FlowerBush", flPos, 0.28f, new Color("#3B8435"), 8, 6);
+                AddSphere(island, "FlowerBloom", flPos + new Vector3(0.08f, 0.24f, 0.06f), 0.12f, fruitColor, 8, 6);
             }
 
             result.FloatingIslandNodes[def.Id] = island;
             result.FloatingIslandBasePos[def.Id] = item.Pos;
-            RegisterActionSpot(parent, result, $"island_{def.Id}", def.DisplayName, item.Pos, 6.2f, 4.8f, $"☁ {def.DisplayName}", new Color(def.FruitHex));
+            RegisterActionSpot(parent, result, $"island_{def.Id}", def.DisplayName, item.Pos, 15.0f, 9.2f, $"☁ {def.DisplayName}", fruitColor);
         }
+    }
+
+    private static Node3D BuildIslandRuinedStoneHouse(Node3D parent, string name, Vector3 origin, Material rockMat, Material rockDarkMat, Material mossMat)
+    {
+        var grp = new Node3D { Name = name, Position = origin };
+        parent.AddChild(grp);
+
+        // Weathered stone foundation plinth
+        AddMatBox(grp, "RuinPlinth", new Vector3(0, 0.16f, 0), new Vector3(4.4f, 0.32f, 3.6f), rockDarkMat);
+        // Dark rubble floor inside
+        AddMatBox(grp, "RuinFloor", new Vector3(0, 0.34f, 0), new Vector3(3.8f, 0.08f, 3.0f), new StandardMaterial3D { AlbedoColor = new Color("#5A5349"), Roughness = 0.96f });
+
+        // Broken stone walls (irregular jagged heights to clearly read as an abandoned stone ruin)
+        AddMatBox(grp, "WallBackFull", new Vector3(-0.6f, 1.38f, -1.52f), new Vector3(2.8f, 2.15f, 0.38f), rockMat);
+        AddMatBox(grp, "WallBackBroken", new Vector3(1.3f, 0.96f, -1.52f), new Vector3(1.4f, 1.32f, 0.38f), rockDarkMat);
+        AddMatBox(grp, "WallLeftFull", new Vector3(-1.92f, 1.24f, -0.3f), new Vector3(0.38f, 1.88f, 2.6f), rockMat);
+        AddMatBox(grp, "WallLeftCrumble", new Vector3(-1.92f, 0.78f, 1.22f), new Vector3(0.38f, 0.96f, 0.85f), rockDarkMat);
+        AddMatBox(grp, "WallRightLow", new Vector3(1.92f, 0.88f, -0.25f), new Vector3(0.38f, 1.15f, 2.7f), rockMat);
+        // Front wall split around a weathered doorway gap
+        AddMatBox(grp, "WallFrontL", new Vector3(-1.25f, 1.08f, 1.52f), new Vector3(1.55f, 1.55f, 0.38f), rockMat);
+        AddMatBox(grp, "WallFrontR", new Vector3(1.25f, 0.82f, 1.52f), new Vector3(1.55f, 1.04f, 0.38f), rockDarkMat);
+
+        // Broken timber door frame & fallen beam
+        AddMatBox(grp, "DoorPostL", new Vector3(-0.46f, 1.06f, 1.54f), new Vector3(0.14f, 1.52f, 0.22f), _oakDarkPbr!);
+        AddMatBox(grp, "DoorPostR", new Vector3(0.46f, 0.96f, 1.54f), new Vector3(0.14f, 1.34f, 0.22f), _oakDarkPbr!);
+        AddMatBox(grp, "FallenLintel", new Vector3(0.06f, 1.62f, 1.54f), new Vector3(1.18f, 0.14f, 0.26f), _oakDarkPbr!, rotZ: -11f);
+        AddMatBox(grp, "CollapsedRafter1", new Vector3(-0.55f, 1.85f, -0.25f), new Vector3(0.18f, 0.18f, 3.2f), _oakDarkPbr!, rotX: 16f, rotZ: -8f);
+        AddMatBox(grp, "CollapsedRafter2", new Vector3(0.48f, 1.55f, 0.18f), new Vector3(0.16f, 0.16f, 2.8f), _oakDarkPbr!, rotX: -18f, rotZ: 14f);
+
+        // Partial broken roof plank patch on left-back corner
+        AddMatBox(grp, "BrokenRoofPatch", new Vector3(-1.2f, 2.38f, -0.85f), new Vector3(1.85f, 0.12f, 1.6f), new StandardMaterial3D { AlbedoColor = new Color("#6D4A38"), Roughness = 0.94f }, rotX: -22f, rotZ: 8f);
+
+        // Creeping moss patches & scattered stone rubble in front of the ruin
+        AddMatBox(grp, "Moss1", new Vector3(-1.25f, 1.88f, 1.52f), new Vector3(0.9f, 0.12f, 0.42f), mossMat);
+        AddMatBox(grp, "Moss2", new Vector3(1.3f, 1.64f, -1.52f), new Vector3(0.85f, 0.12f, 0.42f), mossMat);
+        AddMatBox(grp, "Rubble1", new Vector3(1.4f, 0.18f, 2.15f), new Vector3(0.55f, 0.34f, 0.44f), rockMat, rotY: 22f);
+        AddMatBox(grp, "Rubble2", new Vector3(0.85f, 0.14f, 2.32f), new Vector3(0.38f, 0.24f, 0.36f), rockDarkMat, rotY: -16f);
+        AddMatBox(grp, "Rubble3", new Vector3(-1.7f, 0.16f, 2.05f), new Vector3(0.46f, 0.28f, 0.42f), rockMat, rotY: 38f);
+        AddMatBox(grp, "Rubble4", new Vector3(2.35f, 0.22f, 0.65f), new Vector3(0.52f, 0.36f, 0.48f), rockDarkMat, rotY: 14f);
+        return grp;
+    }
+
+    private static Node3D BuildIslandRepairedStoneHouse(Node3D parent, string name, Vector3 origin, Color roofColor, Color roofDarkColor)
+    {
+        var grp = new Node3D { Name = name, Position = origin };
+        parent.AddChild(grp);
+
+        var stoneWallMat = PbrMaterialFactory.Create("stone_wall", new Color("#DCD3C2"), 0.22f, 0.88f, 0.9f);
+        var roofMat = new StandardMaterial3D { AlbedoColor = roofColor, Roughness = 0.78f };
+        var roofDarkMat = new StandardMaterial3D { AlbedoColor = roofDarkColor, Roughness = 0.82f };
+
+        // Solid dressed stone foundation & warm restored walls
+        AddMatBox(grp, "HousePlinth", new Vector3(0, 0.18f, 0), new Vector3(4.6f, 0.36f, 3.8f), _stonePbr!);
+        AddMatBox(grp, "HouseWalls", new Vector3(0, 1.48f, 0), new Vector3(4.2f, 2.28f, 3.4f), stoneWallMat);
+        // Timber corner beams
+        foreach (var cx in new[] { -2.06f, 2.06f })
+            foreach (var cz in new[] { -1.66f, 1.66f })
+                AddMatBox(grp, $"CornerBeam_{cx}_{cz}", new Vector3(cx, 1.48f, cz), new Vector3(0.18f, 2.34f, 0.18f), _oakDarkPbr!);
+
+        // Watertight gabled roof using shared helper
+        AddGabledRoof(grp, "RestoredRoof", eaveY: 2.62f, wallW: 4.2f, wallD: 3.4f, peakH: 1.55f, overhang: 0.48f, roofMat, roofDarkMat, stoneWallMat, ridgeAlongX: true);
+
+        // Cozy stone chimney
+        AddMatBox(grp, "Chimney", new Vector3(1.15f, 3.55f, -0.55f), new Vector3(0.62f, 1.45f, 0.62f), _stonePbr!);
+        AddMatBox(grp, "ChimneyCap", new Vector3(1.15f, 4.30f, -0.55f), new Vector3(0.76f, 0.14f, 0.76f), _oakDarkPbr!);
+
+        // Welcoming porch, door & flower box
+        AddMatBox(grp, "PorchStep", new Vector3(0, 0.12f, 2.05f), new Vector3(1.75f, 0.24f, 0.78f), _stonePbr!);
+        AddMatBox(grp, "DoorFrame", new Vector3(0, 1.12f, 1.72f), new Vector3(1.06f, 1.58f, 0.12f), _oakDarkPbr!);
+        AddMatBox(grp, "DoorLeaf", new Vector3(0, 1.08f, 1.75f), new Vector3(0.86f, 1.46f, 0.10f), _oakPbr!);
+        AddSphere(grp, "DoorKnob", new Vector3(0.28f, 1.05f, 1.83f), 0.06f, WindowGlow);
+
+        // Warm glowing windows on front and side
+        AddEmissiveBox(grp, "WinFrontL", new Vector3(-1.22f, 1.48f, 1.74f), new Vector3(0.72f, 0.72f, 0.08f), WindowGlow);
+        AddEmissiveBox(grp, "WinFrontR", new Vector3(1.22f, 1.48f, 1.74f), new Vector3(0.72f, 0.72f, 0.08f), WindowGlow);
+        AddEmissiveBox(grp, "WinSideE", new Vector3(2.14f, 1.48f, 0f), new Vector3(0.08f, 0.72f, 0.76f), WindowGlow);
+        AddBox(grp, "WindowBoxL", new Vector3(-1.22f, 1.04f, 1.84f), new Vector3(0.78f, 0.16f, 0.22f), TimberDark);
+        AddBox(grp, "WindowBoxR", new Vector3(1.22f, 1.04f, 1.84f), new Vector3(0.78f, 0.16f, 0.22f), TimberDark);
+        AddSphere(grp, "BoxBloomL", new Vector3(-1.22f, 1.20f, 1.86f), 0.12f, new Color("#FF758F"), 8, 6);
+        AddSphere(grp, "BoxBloomR", new Vector3(1.22f, 1.20f, 1.86f), 0.12f, new Color("#FFD54F"), 8, 6);
+
+        return grp;
     }
 
     private static void BuildPremiumAnimals(Node3D parent, DioramaResult result)

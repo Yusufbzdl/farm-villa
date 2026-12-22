@@ -120,6 +120,7 @@ public sealed class FarmSaveData
     public List<string> OwnedCosmeticIds { get; set; } = new() { "pink_dress", "straw_pink", "magenta_heels", "none" };
     public List<string> OwnedPremiumAnimalIds { get; set; } = new();
     public List<string> UnlockedIslandIds { get; set; } = new();
+    public List<string> RepairedIslandHouseIds { get; set; } = new();
     public List<FriendSaveState> Friends { get; set; } = new();
     public Dictionary<string, SavedVector3> MovedBuildingPositions { get; set; } = new();
     public DateTimeOffset DailyQuestResetUtc { get; set; } = DateTimeOffset.UtcNow;
@@ -199,6 +200,7 @@ public static class LocalSaveService
             data.OwnedCosmeticIds ??= new() { "pink_dress", "straw_pink", "magenta_heels", "none" };
             data.OwnedPremiumAnimalIds ??= new();
             data.UnlockedIslandIds ??= new();
+            data.RepairedIslandHouseIds ??= new();
             data.Friends ??= new();
             data.MovedBuildingPositions ??= new();
             data.SandboxBillingReceipts ??= new();

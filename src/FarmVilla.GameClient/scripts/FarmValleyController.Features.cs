@@ -22,6 +22,7 @@ public partial class FarmValleyController
     private readonly HashSet<string> _ownedCosmeticIds = new(StringComparer.OrdinalIgnoreCase) { "pink_dress", "straw_pink", "magenta_heels", "none" };
     private readonly HashSet<string> _ownedPremiumAnimalIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _unlockedIslandIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _repairedIslandHouseIds = new(StringComparer.OrdinalIgnoreCase);
     private List<FriendProfile> _friends = new();
     private readonly Dictionary<string, SavedVector3> _movedBuildingPositions = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _sandboxBillingReceipts = new();
@@ -33,6 +34,8 @@ public partial class FarmValleyController
 
     private string? _movingBuildingId;
     private string? _visitingFriendName;
+    private string? _previewingIslandId;
+    private string? _previewIslandArg;
     private bool _previewFeatureHub;
     private FeatureTab _previewFeatureTab = FeatureTab.Profile;
 
@@ -78,13 +81,15 @@ public partial class FarmValleyController
         _featureHub.OverlayOpened += () =>
         {
             _hud.CloseAllPopups();
+            _featureHub.HideIslandPreviewBanner();
             _hud.SetSideShortcutsVisible(false);
         };
 
         _featureHub.OverlayClosed += () =>
         {
             _cameraRig.InputBlocked = _hud.IsModalOpen || _fishingView.IsActive;
-            _hud.SetSideShortcutsVisible(true);
+            if (_previewingIslandId is null)
+                _hud.SetSideShortcutsVisible(true);
         };
         _featureHub.PlayerNameChanged += OnPlayerNameChanged;
         _featureHub.WardrobeItemClicked += OnWardrobeItemClicked;
@@ -96,9 +101,11 @@ public partial class FarmValleyController
         _featureHub.VisitFriendRequested += OnVisitFriendRequested;
         _featureHub.LikeFriendRequested += OnLikeFriendRequested;
         _featureHub.RemoveFriendRequested += OnRemoveFriendRequested;
-        _featureHub.IslandFocusRequested += OnIslandFocusRequested;
+        _featureHub.IslandPreviewRequested += OnIslandPreviewRequested;
         _featureHub.IslandUnlockRequested += OnIslandUnlockRequested;
+        _featureHub.IslandRepairHouseRequested += OnIslandRepairHouseRequested;
         _featureHub.IslandHarvestRequested += OnIslandHarvestRequested;
+        _featureHub.ExitIslandPreviewRequested += OnExitIslandPreviewRequested;
         _featureHub.StartMoveBuildingRequested += OnStartMoveBuildingRequested;
         _featureHub.CancelMoveBuildingRequested += OnCancelMoveBuildingRequested;
         _featureHub.ExitVisitRequested += OnExitFriendVisitRequested;
@@ -119,6 +126,10 @@ public partial class FarmValleyController
                     _ => FeatureTab.Profile
                 };
             }
+            else if (arg.StartsWith("--preview-island=", StringComparison.OrdinalIgnoreCase))
+            {
+                _previewIslandArg = arg["--preview-island=".Length..];
+            }
         }
     }
 
@@ -127,9 +138,12 @@ public partial class FarmValleyController
         _farmer.ApplyWardrobe(_equippedOutfitId, _equippedHatId, _equippedShoesId, _equippedAccessoryId);
         ApplyPremiumAnimalVisibility();
         ApplyMovedBuildingPositions();
+        ApplyIslandVisualStates();
         CheckQuestResets();
 
-        if (_previewFeatureHub)
+        if (!string.IsNullOrWhiteSpace(_previewIslandArg))
+            EnterIslandPreview(_previewIslandArg, snapCamera: true);
+        else if (_previewFeatureHub)
             OpenFeatureTab(_previewFeatureTab);
     }
 
@@ -177,7 +191,8 @@ public partial class FarmValleyController
             _placedDecorations.Count,
             _waterPumpBuilt,
             _ownedPremiumAnimalIds.Count,
-            _unlockedIslandIds.Count);
+            _unlockedIslandIds.Count,
+            _repairedIslandHouseIds.Count);
     }
 
     private FeatureHubSnapshot BuildFeatureSnapshot()
@@ -228,6 +243,7 @@ public partial class FarmValleyController
             _ownedCosmeticIds,
             _ownedPremiumAnimalIds,
             _unlockedIslandIds,
+            _repairedIslandHouseIds,
             _billingService.AvailablePacks,
             _dailyQuests,
             _weeklyQuests,
@@ -576,14 +592,90 @@ public partial class FarmValleyController
     }
 
     // --- 10. Floating Sky Islands ---
-    private void OnIslandFocusRequested(string islandId)
+    private void ApplyIslandVisualStates(bool animateGrowthForId = false, string? growIslandId = null)
     {
-        if (_diorama.FloatingIslandBasePos.TryGetValue(islandId, out var pos))
+        foreach (var def in FloatingIslandCatalog.All)
         {
-            _cameraRig.FocusOn(new Vector3(pos.X, 0, pos.Z));
-            var def = FloatingIslandCatalog.Find(islandId);
-            _hud.ShowToast($"☁ {def?.DisplayName ?? islandId} görüntülendi.");
+            var unlocked = _unlockedIslandIds.Contains(def.Id);
+            var repaired = _repairedIslandHouseIds.Contains(def.Id);
+
+            if (_diorama.FloatingIslandNodes.TryGetValue(def.Id, out var node))
+            {
+                var targetScale = Vector3.One * (DioramaBuilder.ModelScale * (unlocked ? 1.0f : 0.62f));
+                if (animateGrowthForId && string.Equals(growIslandId, def.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    var tw = CreateTween();
+                    tw.SetTrans(Tween.TransitionType.Back);
+                    tw.SetEase(Tween.EaseType.Out);
+                    tw.TweenProperty(node, "scale", targetScale, 0.75);
+                }
+                else
+                {
+                    node.Scale = targetScale;
+                }
+            }
+
+            if (_diorama.IslandRuinedHouses.TryGetValue(def.Id, out var ruined))
+                ruined.Visible = !repaired;
+            if (_diorama.IslandRepairedHouses.TryGetValue(def.Id, out var restored))
+                restored.Visible = repaired;
+
+            if (_diorama.InteractivePins.TryGetValue($"island_{def.Id}", out var pin))
+            {
+                pin.Text = unlocked
+                    ? (repaired ? $"☁ {def.DisplayName} ✓" : $"☁ {def.DisplayName} (Evi Onar)")
+                    : $"☁ {def.DisplayName} (Önizle)";
+            }
         }
+    }
+
+    private void RefreshIslandPreviewBannerIfActive()
+    {
+        if (_previewingIslandId is null) return;
+        var def = FloatingIslandCatalog.Find(_previewingIslandId);
+        if (def is null) return;
+        _featureHub.ShowIslandPreviewBanner(
+            def,
+            _unlockedIslandIds.Contains(def.Id),
+            _repairedIslandHouseIds.Contains(def.Id),
+            _progression.Gold,
+            _progression.Diamonds);
+    }
+
+    private void OnIslandPreviewRequested(string islandId) => EnterIslandPreview(islandId, snapCamera: false);
+
+    private void EnterIslandPreview(string islandId, bool snapCamera)
+    {
+        var def = FloatingIslandCatalog.Find(islandId);
+        if (def is null || !_diorama.FloatingIslandBasePos.TryGetValue(def.Id, out var pos)) return;
+
+        _previewingIslandId = def.Id;
+        _hud.CloseAllPopups();
+        _featureHub.Close();
+        _hud.SetSideShortcutsVisible(false);
+
+        var unlocked = _unlockedIslandIds.Contains(def.Id);
+        var targetOrtho = unlocked ? 48.0f : 34.0f;
+        var focusTarget = new Vector3(pos.X, pos.Y, pos.Z);
+        if (snapCamera)
+            _cameraRig.SnapTo(focusTarget, targetOrtho);
+        else
+            _cameraRig.FocusOn(focusTarget);
+
+        _cameraRig.InputBlocked = false;
+        RefreshIslandPreviewBannerIfActive();
+        _hud.ShowToast(unlocked
+            ? $"☁ {def.DisplayName} adasındasın."
+            : $"👁 {def.DisplayName} önizleme modu — Satın alınca tam çiftlik boyutuna büyür!");
+    }
+
+    private void OnExitIslandPreviewRequested()
+    {
+        _previewingIslandId = null;
+        _featureHub.HideIslandPreviewBanner();
+        _hud.SetSideShortcutsVisible(true);
+        _cameraRig.FocusOn(new Vector3(-2.6f * 2.4f, 0, 1.2f * 2.4f));
+        _hud.ShowToast("🏠 Ana çiftliğe dönüldü.");
     }
 
     private void OnIslandUnlockRequested(string islandRequest)
@@ -609,10 +701,12 @@ public partial class FarmValleyController
         if (paid)
         {
             _unlockedIslandIds.Add(def.Id);
+            ApplyIslandVisualStates(animateGrowthForId: true, growIslandId: def.Id);
             _audio.PlayHarvestChime();
-            _hud.ShowToast($"☁ {def.DisplayName} açıldı! Özel meyve ({def.ExclusiveFruitName}) & hayvan ({def.ExclusiveAnimalName}) senin!");
+            _hud.ShowToast($"☁ {def.DisplayName} açıldı ve tam çiftlik boyutuna büyüdü! Şimdi eski taş evi onarabilirsin.");
             RefreshHud();
             RefreshFeatureHub();
+            RefreshIslandPreviewBannerIfActive();
             SaveGame();
         }
         else
@@ -621,6 +715,38 @@ public partial class FarmValleyController
                 ? $"Yetersiz Elmas ({def.UnlockDiamonds}E gerekiyor)."
                 : $"Yetersiz Altın ({def.UnlockGold}A gerekiyor).");
         }
+    }
+
+    private void OnIslandRepairHouseRequested(string islandId)
+    {
+        if (GuardReadOnlyVisit()) return;
+        var def = FloatingIslandCatalog.Find(islandId);
+        if (def is null) return;
+        if (!_unlockedIslandIds.Contains(def.Id))
+        {
+            _hud.ShowToast("Eski taş evi onarmak için önce adayı satın almalısın.");
+            return;
+        }
+        if (_repairedIslandHouseIds.Contains(def.Id))
+        {
+            _hud.ShowToast("Bu adanın taş evi zaten onarıldı!");
+            return;
+        }
+        if (!_progression.TrySpendGold(def.RepairHouseGold))
+        {
+            _hud.ShowToast($"Taş evi onarmak için {def.RepairHouseGold} Altın gerekiyor.");
+            return;
+        }
+
+        _repairedIslandHouseIds.Add(def.Id);
+        _progression.AddEarnedXp(65, _catalog.Levels);
+        ApplyIslandVisualStates();
+        _audio.PlayHarvestChime();
+        _hud.ShowToast($"🏠 {def.DisplayName} eski taş evi onarıldı! (+65 XP, Çiftlik Değeri +220, 2× {def.ExclusiveFruitName} bonusu)");
+        RefreshHud();
+        RefreshFeatureHub();
+        RefreshIslandPreviewBannerIfActive();
+        SaveGame();
     }
 
     private void OnIslandHarvestRequested(string islandId)
@@ -634,21 +760,24 @@ public partial class FarmValleyController
             _hud.ShowToast($"Meyveler olgunlaşıyor ({rem:0} sn).");
             return;
         }
-        if (!_backpack.CanFitAll(1))
+        var harvestAmount = _repairedIslandHouseIds.Contains(def.Id) ? 2 : 1;
+        if (!_backpack.CanFitAll(harvestAmount))
         {
             _hud.ShowToast("Sırt çantası dolu; önce ambara aktar!");
             return;
         }
 
         _islandHarvestCooldowns[def.Id] = 45.0;
-        _backpack.TryAddAll(def.ExclusiveFruitItemId, 1);
-        _progression.AddEarnedXp(24, _catalog.Levels);
-        RecordDailyWeeklyProgress("d_harvest_5", 1);
-        RecordDailyWeeklyProgress("w_harvest_25", 1);
+        _backpack.TryAddAll(def.ExclusiveFruitItemId, harvestAmount);
+        var xpGain = harvestAmount * 24;
+        _progression.AddEarnedXp(xpGain, _catalog.Levels);
+        RecordDailyWeeklyProgress("d_harvest_5", harvestAmount);
+        RecordDailyWeeklyProgress("w_harvest_25", harvestAmount);
         _audio.PlayHarvestChime();
-        _hud.ShowToast($"☁ +1 {def.ExclusiveFruitName} (+24 XP)!");
+        _hud.ShowToast($"☁ +{harvestAmount} {def.ExclusiveFruitName} (+{xpGain} XP)!");
         RefreshHud();
         RefreshFeatureHub();
+        RefreshIslandPreviewBannerIfActive();
         SaveGame();
     }
 
@@ -663,6 +792,7 @@ public partial class FarmValleyController
         data.OwnedCosmeticIds = _ownedCosmeticIds.ToList();
         data.OwnedPremiumAnimalIds = _ownedPremiumAnimalIds.ToList();
         data.UnlockedIslandIds = _unlockedIslandIds.ToList();
+        data.RepairedIslandHouseIds = _repairedIslandHouseIds.ToList();
         data.Friends = _friends.Select(f => new FriendSaveState
         {
             FriendCode = f.FriendCode,
@@ -695,6 +825,7 @@ public partial class FarmValleyController
         foreach (var c in saved.OwnedCosmeticIds) _ownedCosmeticIds.Add(c);
         foreach (var a in saved.OwnedPremiumAnimalIds) _ownedPremiumAnimalIds.Add(a);
         foreach (var isl in saved.UnlockedIslandIds) _unlockedIslandIds.Add(isl);
+        foreach (var rep in saved.RepairedIslandHouseIds) _repairedIslandHouseIds.Add(rep);
         if (saved.Friends is { Count: > 0 })
         {
             _friends = saved.Friends.Select(f => new FriendProfile(f.FriendCode, f.DisplayName, f.Level, f.EarnedXp, f.FarmValue, f.LikesCount)).ToList();

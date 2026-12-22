@@ -1482,7 +1482,7 @@ public partial class FarmValleyController : Node3D
             case "island_orange_island":
             case "island_cherry_island":
             case "island_mango_island":
-                OpenFeatureTab(FeatureTab.Islands);
+                EnterIslandPreview(spot.Id["island_".Length..], snapCamera: false);
                 return;
 
             case "orchard":

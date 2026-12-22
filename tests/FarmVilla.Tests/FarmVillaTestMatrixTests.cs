@@ -1196,7 +1196,21 @@ public class FarmVillaTestMatrixTests
     {
         var baseVal = LeaderboardService.CalculateFarmValue(100, 1, 1, 1, 0, false, 0, 0);
         var boostedVal = LeaderboardService.CalculateFarmValue(100, 1, 1, 1, 0, false, 2, 1);
+        var repairedVal = LeaderboardService.CalculateFarmValue(100, 1, 1, 1, 0, false, 2, 1, 2);
         Assert.Equal(baseVal + 2 * 200 + 350, boostedVal);
+        Assert.Equal(boostedVal + 2 * 220, repairedVal);
+    }
+
+    [Fact]
+    public void FloatingIslands_HaveRepairHouseCostsAndContentsSummary()
+    {
+        Assert.Equal(3, FloatingIslandCatalog.All.Count);
+        foreach (var isl in FloatingIslandCatalog.All)
+        {
+            Assert.True(isl.RepairHouseGold > 0);
+            Assert.False(string.IsNullOrWhiteSpace(isl.ContentsSummary));
+            Assert.Contains("Taş Ev", isl.ContentsSummary);
+        }
     }
 
     [Fact]
@@ -1211,5 +1225,30 @@ public class FarmVillaTestMatrixTests
         Assert.NotNull(migrated.MovedBuildingPositions);
         Assert.NotNull(migrated.OwnedPremiumAnimalIds);
         Assert.NotNull(migrated.UnlockedIslandIds);
+        Assert.NotNull(migrated.RepairedIslandHouseIds);
+    }
+
+    [Fact]
+    public void LocalSaveService_PersistsRepairedIslandHouseIds()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"farmvilla_island_repair_{Guid.NewGuid():N}.json");
+        try
+        {
+            var data = new FarmSaveData
+            {
+                UnlockedIslandIds = new List<string> { "orange_island" },
+                RepairedIslandHouseIds = new List<string> { "orange_island" }
+            };
+            LocalSaveService.Save(tempPath, data);
+            var loaded = LocalSaveService.Load(tempPath);
+            Assert.NotNull(loaded);
+            Assert.Contains("orange_island", loaded!.UnlockedIslandIds);
+            Assert.Contains("orange_island", loaded.RepairedIslandHouseIds);
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+            if (File.Exists(tempPath + ".bak")) File.Delete(tempPath + ".bak");
+        }
     }
 }
