@@ -1,53 +1,54 @@
-# Farm Villa
+<div align="center">
 
-**Farm Villa**, teraslı bir vadide çiftlik kurma, su mühendisliği, hayvancılık, kompost, üretim zincirleri ve adil sosyal etkileşim mekaniklerini birleştiren izometrik 3D **cozy-strategy** çiftlik simülasyonudur. **Godot 4.7.2 (.NET 8 C#)** üzerinde hem **PC (Masaüstü)** hem de **Mobil (Android / iOS)** için tasarlanmıştır.
+# 🌾 Farm Villa — İzometrik 3D Çiftlik ve Su Mühendisliği Simülasyonu
+
+**Teraslı bir vadide çiftlik kurma, su mühendisliği, hayvancılık, kompost, üretim zincirleri ve adil sosyal etkileşim mekaniklerini birleştiren izometrik 3D cozy-strategy çiftlik simülasyonu. Godot 4 (.NET 8 C#) üzerinde PC ve Mobil için geliştirilmiştir.**
+
+![Godot Engine](https://img.shields.io/badge/Godot_4-.NET_8-478CBF?style=flat-square&logo=godotengine&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-12-239120?style=flat-square&logo=csharp&logoColor=white)
+![xUnit](https://img.shields.io/badge/Tests-30_xUnit-512BD4?style=flat-square&logo=dotnet&logoColor=white)
+
+</div>
 
 ---
 
-## Mimari (5 Katman)
+## 🏗️ Mimari (5 Katmanlı Temiz Mimari)
 
 | Katman | Proje | Sorumluluk |
-|--------|-------|------------|
-| **Data** | `src/FarmVilla.Data` | `data/*.json` sözleşmeleri (`items`, `crops`, `animals`, `buildings`, `recipes`, `regions`, `levels`, `compost`) ve doğrulama |
-| **Core** | `src/FarmVilla.Core` | Motor bağımsız saf C#: Sırt çantası/ambar taşma koruması, su ağı (yükselti/vana/pompa), mahsul büyümesi, 5 hayvan, 3 kademe kompost, üretim kuyruğu, siparişler, görevler, festival, adil liderlik ve mağaza |
-| **Services** | `src/FarmVilla.Services` | Yerel kayıt/yükleme, sunucu otoriter UTC çevrimdışı uzlaştırma, tek kullanımlık ödül idempotency'si, telemetri |
-| **GameClient** | `src/FarmVilla.GameClient` | Godot 4.7.2 .NET 3D izometrik diorama, Kenney `.glb` modelleri, Poly Haven CC0 PBR dokuları, Mobil Portrait + PC Landscape duyarlı HUD, dokunmatik + fare/klavye kamera |
-| **Tests** | `tests/FarmVilla.Tests` | Otomatik kabul test matrisi (`30` xUnit testi) |
+| :--- | :--- | :--- |
+| **Data** | `src/FarmVilla.Data` | `data/*.json` veri sözleşmeleri (`items`, `crops`, `animals`, `buildings`, `recipes`, `regions`, `levels`, `compost`) ve şema doğrulama |
+| **Core** | `src/FarmVilla.Core` | Motor bağımsız saf C# iş mantığı: Ambar taşma koruması, yükselti/vana/pompa tabanlı su ağı, mahsul büyümesi, hayvancılık, 3 kademeli kompost, üretim kuyruğu, siparişler ve festival sistemi |
+| **Services** | `src/FarmVilla.Services` | Kayıt/yükleme, UTC çevrimdışı üretim uzlaştırma, idempotent ödül doğrulaması ve telemetri |
+| **GameClient** | `src/FarmVilla.GameClient` | Godot 4 .NET 3D izometrik diorama, GLB modeller, PBR dokular, Mobil (Portrait) ve PC (Landscape) duyarlı HUD |
+| **Tests** | `tests/FarmVilla.Tests` | Otomatik kabul test matrisi (`30` xUnit birim ve entegrasyon testi) |
 
 ---
 
-## Çalıştırma ve Test Etme
+## 🚀 Derleme, Test ve Çalıştırma
 
-### 1. Tek Komutla Tam Doğrulama (Veri Senkronizasyonu + Derleme + Test + Godot)
-```powershell
-powershell -ExecutionPolicy Bypass -File "c:\FARM\scripts\build_all.ps1"
+### 1. Derleme ve Otomatik Testler
+```bash
+dotnet build FarmVilla.sln
+dotnet test tests/FarmVilla.Tests/FarmVilla.Tests.csproj
 ```
 
-### 2. Derleme ve Otomatik Testler Manuel Komutları
-```powershell
-dotnet build "c:\FARM\FarmVilla.sln"
-dotnet test "c:\FARM\tests\FarmVilla.Tests\FarmVilla.Tests.csproj"
-```
-
-### 2. PC'de Godot ile Başlatma
-```powershell
-$env:DOTNET_ROOT = "$env:LOCALAPPDATA\Microsoft\dotnet"
-$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
-& "C:\Users\Yusuf Bozdal\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe" --path "c:\FARM\src\FarmVilla.GameClient"
+### 2. Godot 4 (.NET / Mono) ile Çalıştırma
+```bash
+godot --path src/FarmVilla.GameClient
 ```
 
 ### 3. PC ve Mobil Dışa Aktarım (Export Presets)
-`src/FarmVilla.GameClient/export_presets.cfg` dosyasında **Windows Desktop**, **Android** (`arm64-v8a`) ve **iOS** (`arm64`) hedefleri hazırdır. Godot Export Templates kurulduktan sonra:
-```powershell
+`src/FarmVilla.GameClient/export_presets.cfg` içinde **Windows Desktop**, **Android (`arm64-v8a`)** ve **iOS (`arm64`)** hedefleri yapılandırılmıştır:
+```bash
 # Windows PC (.exe)
-godot --headless --path "c:\FARM\src\FarmVilla.GameClient" --export-release "Windows Desktop" "../../export/pc/FarmVilla.exe"
+godot --headless --path src/FarmVilla.GameClient --export-release "Windows Desktop" ../../export/pc/FarmVilla.exe
 
 # Android (.apk)
-godot --headless --path "c:\FARM\src\FarmVilla.GameClient" --export-release "Android" "../../export/android/FarmVilla.apk"
+godot --headless --path src/FarmVilla.GameClient --export-release "Android" ../../export/android/FarmVilla.apk
 ```
 
 ---
 
-## Kontroller
-- **PC:** `WASD` / Ok tuşları veya Sağ/Orta fare sürükleme ile kamera; tekerlek ile yakınlaştırma; sol tık ile tarla/bina etkileşimi.
-- **Mobil:** Tek parmak sürükleme ile kamera; iki parmak kıstırma ile yakınlaştırma; dokunarak tarla/bina seçimi ve otomatik alt sayfa HUD düzeni.
+## 🎮 Kontroller
+- **PC:** `WASD` / Ok tuşları veya Sağ/Orta fare sürükleme ile kamera; fare tekerleği ile yakınlaştırma; sol tık ile tarla ve bina etkileşimi.
+- **Mobil:** Tek parmak sürükleme ile kamera; iki parmak kıstırma ile yakınlaştırma; dokunarak seçim ve duyarlı alt sayfa HUD düzeni.
